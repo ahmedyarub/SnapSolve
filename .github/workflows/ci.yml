@@ -24,13 +24,15 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.lock
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.txt
 
       - name: Install dependencies (locked, without the GPU stack)
         run: |
           python scripts/ci_requirements.py > ci-requirements.txt
           python -m pip install --upgrade pip
-          python -m pip install -r ci-requirements.txt pytest==9.2.0 ruff==0.17.7
+          python -m pip install -r ci-requirements.txt -r requirements-dev.txt
 
       - name: Ruff
         run: |

@@ -8,7 +8,7 @@ the app first). Reinstall it exactly with::
 
 (paddlepaddle-gpu still comes from the Paddle index; see README.)
 
-Run with the interpreter the app uses: ``py -3.12 scripts/lock_requirements.py``.
+Run with the interpreter the app uses: ``.venv\\Scripts\\python scripts/lock_requirements.py``.
 """
 
 import importlib.metadata as md
@@ -21,34 +21,46 @@ REQUIREMENTS = ROOT / "requirements.txt"
 CONSTRAINTS = ROOT / "constraints-gpu.txt"
 LOCK = ROOT / "requirements.lock"
 
-_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+Wanted = tuple[str, frozenset[str]]  # (canonical name, extras asked for)
 
 
 def _canonical(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _top_level(path: Path) -> list[str]:
-    names = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        match = _NAME.match(line)
-        if match:
-            names.append(match.group(1))
-    return names
+def _extras(req) -> frozenset[str]:
+    """The requirement's extras, normalized like names (PEP 685)."""
+    return frozenset(_canonical(e) for e in req.extras)
 
 
-def _requires(dist: md.Distribution) -> list[str]:
-    """Runtime requirements that apply here (extras and other platforms skipped)."""
+def _top_level(path: Path) -> list[Wanted]:
     from packaging.requirements import Requirement
 
-    names = []
+    wanted = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            req = Requirement(line)
+            wanted.append((_canonical(req.name), _extras(req)))
+    return wanted
+
+
+def _requires(dist: md.Distribution, extras: set[str]) -> list[Wanted]:
+    """Runtime requirements that apply here, with those of the given extras.
+
+    ``paddleocr`` asks for ``paddlex[ocr-core]``: the dependencies of that extra
+    (``opencv-contrib-python`` among them) are installed, so they are locked too.
+    Other platforms' requirements and extras nobody asks for are skipped.
+    """
+    from packaging.requirements import Requirement
+
+    wanted = []
     for spec in dist.requires or []:
         req = Requirement(spec)
-        if req.marker and not req.marker.evaluate({"extra": ""}):
+        if req.marker and not any(req.marker.evaluate({"extra": e}) for e in extras):
             continue
-        names.append(req.name)
-    return names
+        wanted.append((_canonical(req.name), _extras(req)))
+    return wanted
 
 
 def main() -> int:
@@ -58,17 +70,22 @@ def main() -> int:
     for d in md.distributions():
         installed.setdefault(_canonical(d.metadata["Name"]), d)
     pending = _top_level(REQUIREMENTS) + _top_level(CONSTRAINTS)
-    missing, locked = [], {}
+    missing: list[str] = []
+    locked: dict[str, md.Distribution] = {}
+    followed: dict[str, set[str]] = {}  # name -> extras already followed ("" = base)
     while pending:
-        name = _canonical(pending.pop())
-        if name in locked:
-            continue
+        name, extras = pending.pop()
         dist = installed.get(name)
         if dist is None:
             missing.append(name)
             continue
+        done = followed.setdefault(name, set())
+        new = ({""} | extras) - done
+        if not new:
+            continue
+        done |= new
         locked[name] = dist
-        pending.extend(_requires(dist))
+        pending.extend(_requires(dist, new))
 
     if missing:
         print(

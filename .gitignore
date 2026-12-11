@@ -26,3 +26,5 @@ replay_pid*.log
 .antigravitycli/
 # CI scratch (scripts/ci_requirements.py)
 ci-requirements.txt
+# Project virtual environment (README, "Setup & Installation")
+/.venv/

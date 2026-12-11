@@ -9,14 +9,22 @@ Write-Host "🔍 Starting Static Analysis & Verification Loop..." -ForegroundCol
 
 try
 {
+    # Ruff and pytest come from the project venv (requirements-dev.txt), the same
+    # versions CI uses; see the README's "Setup & Installation" to create it.
+    $Python = Join-Path (Get-Location) ".venv\Scripts\python.exe"
+    if (-not (Test-Path $Python))
+    {
+        throw "No .venv found. Create it as the README's 'Setup & Installation' describes."
+    }
+
     # 1. Python: Ruff (settings, rules and excludes live in ruff.toml)
     Write-Host "Running Python Checks (Ruff)..." -ForegroundColor Yellow
-    ruff check .
+    & $Python -m ruff check .
     if ($LASTEXITCODE -ne 0)
     {
         throw "Ruff check failed."
     }
-    ruff format --check .
+    & $Python -m ruff format --check .
     if ($LASTEXITCODE -ne 0)
     {
         throw "Ruff format check failed. Run 'ruff format .' to fix it."
@@ -24,8 +32,7 @@ try
 
     # 2. Unit tests (pytest.ini selects the suite)
     Write-Host "Running unit tests (pytest)..." -ForegroundColor Yellow
-    # The app runs on Python 3.12; plain `python` may be a newer interpreter.
-    py -3.12 -m pytest -q
+    & $Python -m pytest -q
     if ($LASTEXITCODE -ne 0)
     {
         throw "Unit tests failed."

@@ -32,17 +32,24 @@ For details on streaming screen and audio from a remote device, see [REMOTE_CAPT
 ## Setup & Installation
 
 1. Install Python 3.12.
-2. Install dependencies, with the GPU constraints so pip can't swap the CUDA stack:
-   ```bash
-   pip install -r requirements.txt -c constraints-gpu.txt
+2. Create the project's virtual environment in `.venv` (git ignores it) and activate it. SnapSolve gets its own
+   environment so its pins (for example `mcp` 2) cannot clash with other tools installed in Python 3.12:
+   ```powershell
+   py -3.12 -m venv .venv
+   .venv\Scripts\Activate.ps1
    ```
-   Or install the exact versions known to work together (`requirements.lock`, regenerated with
-   `scripts/lock_requirements.py` after an upgrade passes `check_gpu.py`):
-   ```bash
-   pip install -r requirements.lock
+3. Install the exact versions known to work together (`requirements.lock`, regenerated with
+   `scripts/lock_requirements.py` after an upgrade passes `check_gpu.py`), plus the lint and test tools.
+   `paddlepaddle-gpu` comes from Paddle's CUDA 12.9 index:
+   ```powershell
+   python -m pip install -r requirements.lock -r requirements-dev.txt --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cu129/
    ```
-3. Check that the NVIDIA GPU is used (PaddleOCR and faster-whisper must report `GPU`):
-   ```bash
+   To upgrade instead, install the unpinned list with the GPU constraints, so pip can't swap the CUDA stack:
+   ```powershell
+   python -m pip install -U -r requirements.txt -c constraints-gpu.txt
+   ```
+4. Check that the NVIDIA GPU is used (PaddleOCR and faster-whisper must report `GPU`):
+   ```powershell
    python scripts/check_gpu.py
    ```
    Run it again after any package upgrade. To move a GPU package to a new version, change its pin in
@@ -377,9 +384,9 @@ python main.py --output-mode both --hotkey-capture "ctrl+shift+x" --hotkey-resel
 
 ## Usage
 
-1. Run the application:
-   ```bash
-   python main.py
+1. Run the application with the project environment's Python:
+   ```powershell
+   .venv\Scripts\python.exe main.py
    ```
 2. **First Run (Coordinate Selection):** If you haven't set `coordinates` in your configuration, and you're using image
    capture, the screen will turn slightly gray. Click and drag your mouse to draw a rectangle over the area where your

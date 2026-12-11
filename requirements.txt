@@ -18,7 +18,7 @@ speechrecognition
 pyaudio
 paddleocr
 numpy
-opencv-python
+opencv-contrib-python
 fastapi
 requests
 httpx

@@ -279,6 +279,9 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
 The target machine is an RTX 3060 (sm_86). PaddleOCR (`paddlepaddle-gpu`, CUDA 12.9) runs in the main process;
 WhisperLive and the diarization service run faster-whisper on CUDA in their own `.venv`s.
 
+The app itself runs from the project venv, `.venv` (README, "Setup & Installation"), never the global Python 3.12,
+whose other tools pin conflicting versions. Run scripts and tests with `.venv\Scripts\python`.
+
 * Pin changes to CUDA-sensitive packages in `constraints-gpu.txt`, and run `python scripts/check_gpu.py` after any
   install or upgrade. It must exit 0.
 * Import order matters on Windows (measured 2026-11-12):

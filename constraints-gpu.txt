@@ -26,7 +26,9 @@ faster-whisper==1.2.1
 
 # Shared numeric / vision stack the GPU packages are built against
 numpy==2.3.5
-opencv-python==4.13.0.92
+# PaddleX pins this exact build. It is a superset of opencv-python, and both
+# install the same cv2 package, so only this one is installed.
+opencv-contrib-python==4.10.0.84
 onnxruntime==1.26.0
 torch==2.12.0
 
