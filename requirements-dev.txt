@@ -3,7 +3,8 @@ pytest==9.2.0
 ruff==0.17.7
 basedpyright==1.40.2
 # Type stubs, the same ones the Qodana analysis installs (scripts/qodana_bootstrap.sh).
-# numpy-typing-compat comes in one build per NumPy minor: keep it on the locked NumPy's.
+# numpy-typing-compat comes in one build per NumPy minor: keep it on the locked NumPy's,
+# within optype's range (20260602.* for optype 0.19; pip check misses this extra).
 scipy-stubs==1.18.1.1
 types-pyaudio==0.2.16.20261122
-numpy-typing-compat==20261209.2.3
+numpy-typing-compat==20260602.2.3
