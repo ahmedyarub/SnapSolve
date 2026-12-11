@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 def _execute_request(
     cmd_args: list,
     status_callback,
-    sink: Sink,
+    sink: Sink | None,
     is_main: bool,
     cancel_event: threading.Event | None = None,
 ) -> str:
@@ -104,7 +104,7 @@ class GeminiCLIEngine(LLMEngine):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -131,7 +131,7 @@ class GeminiCLIEngine(LLMEngine):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:

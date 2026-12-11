@@ -44,7 +44,7 @@ def _call_llm_with_retry(
     is_image: bool,
     status_callback,
     enable_chat_sessions: bool,
-    sink: Sink,
+    sink: Sink | None,
     is_main: bool,
     cancel_event: threading.Event | None = None,
     max_retries: int = 3,
@@ -146,6 +146,7 @@ def _retrieve_data_from_source(
     text=None,
     status_callback=None,
     cancel_event: threading.Event | None = None,
+    llm: LLMEngine | None = None,
 ) -> tuple[str | None, str | None, bool]:
     """Retrieve text or image from source."""
     image_path = None
@@ -159,12 +160,15 @@ def _retrieve_data_from_source(
             "Retrieved %d characters from the source", len(extracted_text or "")
         )
 
-        if hasattr(source, "temp_files") and source.temp_files:
-            image_path = source.temp_files[-1]
+        temp_files = getattr(source, "temp_files", None)
+        if temp_files:
+            image_path = temp_files[-1]
 
         return extracted_text, image_path, is_image
     except (ValueError, OCRCancelledError) as e:
-        return _handle_text_retrieval_error(source, coords, text, cancel_event, str(e))
+        return _handle_text_retrieval_error(
+            source, coords, text, cancel_event, str(e), llm
+        )
     except Exception as e:
         raise RuntimeError(f"Error retrieving data from source: {e!s}") from e
 
@@ -191,9 +195,13 @@ def _handle_text_retrieval_error(
     text=None,
     cancel_event: threading.Event | None = None,
     error_message: str = "",
+    llm: LLMEngine | None = None,
 ) -> tuple[str | None, str | None, bool]:
-    """Handle text retrieval error by attempting image retrieval."""
-    if not (hasattr(source, "supports_images") and source.supports_images):
+    """Handle text retrieval error by attempting image retrieval.
+
+    The image is sent only when ``llm`` (the main model) can read images.
+    """
+    if not (llm and llm.supports_images):
         raise ValueError(
             f"Pipeline failed: Source could not provide text ({error_message}), and LLM does not support images."
         )
@@ -217,6 +225,9 @@ def _get_image_from_source(
 def _build_prompt(prompt_text: str, extracted_text: str | None) -> str:
     """Build the final prompt from prompt text and extracted text."""
     if not prompt_text:
+        # Every prompt in config/prompts.json has text, so an image-only
+        # capture (no extracted text) never gets here.
+        assert extracted_text is not None
         return extracted_text
     return f"{prompt_text}: {extracted_text}" if extracted_text else prompt_text
 
@@ -228,7 +239,7 @@ def _execute_llm_without_fallback(
     is_image: bool,
     status_callback=None,
     enable_chat_sessions: bool = True,
-    sink: Sink = None,
+    sink: Sink | None = None,
     cancel_event: threading.Event | None = None,
     max_retries: int = 3,
     base_delay: float = 5.0,
@@ -286,7 +297,7 @@ def _run_llm_thread(
     is_image: bool,
     status_callback,
     enable_chat_sessions: bool,
-    sink: Sink,
+    sink: Sink | None,
     is_main: bool,
     results: dict,
     lock: threading.Lock,
@@ -369,8 +380,8 @@ def process_pipeline(
     status_callback=None,
     session_manager=None,
     enable_chat_sessions: bool = True,
-    sink: Sink = None,
-    fallback_llm: LLMEngine = None,
+    sink: Sink | None = None,
+    fallback_llm: LLMEngine | None = None,
     coords=None,
     text=None,
     image_paths=None,

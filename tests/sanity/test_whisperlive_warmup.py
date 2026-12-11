@@ -9,7 +9,10 @@ sys.path.insert(
     0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
 
-from core.sources.sound import is_whisperlive_service_online, start_whisperlive_service
+from core.sources.whisperlive_manager import (
+    is_whisperlive_service_online,
+    start_whisperlive_service,
+)
 
 
 def generate_audio_piper(text, output_wav, piper_model="en_US-lessac-medium.onnx"):

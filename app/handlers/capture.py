@@ -12,7 +12,7 @@ from core.output import output_result, share_response_screenshot
 from core.pipeline import process_pipeline
 from core.remote_control_server import is_android_connected
 from core.sinks import CompositeSink, PopupSink
-from core.sources import get_active_source_instance
+from core.sources import ScreenshotSource, get_active_source_instance
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,7 @@ def _execute_capture_pipeline(ctx: AppContext, status_update) -> None:
 
     ensure_ocr_engine(ctx)
     with ctx.engines_lock:  # a profile switch waits until this request is set up
-        if hasattr(active_src, "ocr_engine"):
+        if isinstance(active_src, ScreenshotSource):
             active_src.ocr_engine = ctx.ocr_engine
         llm, fallback_llm = ctx.llm_engine, ctx.fallback_llm_engine
         prompt_text = ctx.prompt_text
@@ -134,7 +134,7 @@ def _execute_capture_pipeline(ctx: AppContext, status_update) -> None:
 
     if hasattr(sink, "finish"):
         sink.finish()
-    if hasattr(active_src, "cleanup_all"):
+    if isinstance(active_src, ScreenshotSource):
         active_src.cleanup_all()
 
     if ctx.cancel_event.is_set():
@@ -150,7 +150,6 @@ def _execute_capture_pipeline(ctx: AppContext, status_update) -> None:
 def _execute_ocr_to_textbox(ctx: AppContext) -> None:
     """Perform OCR and send the extracted text to the text input widget."""
     from core.output import send_ocr_text_to_input
-    from core.sources import ScreenshotSource
 
     status_update = status_callback(ctx.config)
     status_update("Capturing screen...")

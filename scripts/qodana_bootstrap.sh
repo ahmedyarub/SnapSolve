@@ -26,11 +26,14 @@ echo "Building Qodana venv in $VENV..."
 # (types-pyaudio) give the analysis the same API, so `import pyaudio`
 # resolves. Torch comes from the CPU index: the analysis needs its Python
 # sources, not CUDA. scipy-stubs gives the analysis scipy's real return types.
+# faster-whisper is the diarization service's (services/diarization), which
+# the analysis covers too; whisperx there stays unresolved (marked in code).
 grep -viE '^\s*pyaudio\s*$' requirements.txt > /tmp/qodana-requirements.txt
 PIP_CACHE_DIR=/data/cache/pip "$VENV/bin/python" -m pip install --quiet \
     -r /tmp/qodana-requirements.txt \
     scipy-stubs \
     types-pyaudio \
+    faster-whisper \
     -c constraints-gpu.txt \
     --extra-index-url https://download.pytorch.org/whl/cpu
 

@@ -76,8 +76,8 @@ def get_audio_devices():
         info = p.get_device_info_by_index(i)
 
         # Only consider output devices
-        if info["maxOutputChannels"] > 0:
-            host_api_name = p.get_host_api_info_by_index(info["hostApi"])["name"]
+        if int(info["maxOutputChannels"]) > 0:
+            host_api_name = p.get_host_api_info_by_index(int(info["hostApi"]))["name"]
 
             # Filter for "MME" devices
             if host_api_name == "MME":
@@ -112,8 +112,8 @@ def get_audio_input_devices():
         info = p.get_device_info_by_index(i)
 
         # Only consider input devices
-        if info["maxInputChannels"] > 0:
-            host_api_name = p.get_host_api_info_by_index(info["hostApi"])["name"]
+        if int(info["maxInputChannels"]) > 0:
+            host_api_name = p.get_host_api_info_by_index(int(info["hostApi"]))["name"]
 
             # Filter for "MME" devices to match output behavior, or just MME
             if host_api_name == "MME":

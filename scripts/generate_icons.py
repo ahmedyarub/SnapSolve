@@ -55,7 +55,7 @@ def create_ico(source_img, output_path):
     """Create a multi-resolution .ico file."""
     # Pillow ICO plugin: save from the largest image with sizes param
     # to auto-downsample into all requested sizes
-    img_256 = source_img.resize((256, 256), Image.LANCZOS)
+    img_256 = source_img.resize((256, 256), Image.Resampling.LANCZOS)
     img_256.save(output_path, format="ICO", sizes=[(s, s) for s in ICO_SIZES])
     print(f"  Created: {output_path} ({len(ICO_SIZES)} sizes)")
 
@@ -67,7 +67,7 @@ def create_android_icons(source_img, res_dir):
         os.makedirs(out_dir, exist_ok=True)
 
         resized = source_img.copy()
-        resized = resized.resize((size, size), Image.LANCZOS)
+        resized = resized.resize((size, size), Image.Resampling.LANCZOS)
 
         out_path = os.path.join(out_dir, "ic_launcher.png")
         resized.save(out_path, format="PNG", optimize=True)
@@ -98,7 +98,7 @@ def create_adaptive_foreground(source_img, res_dir):
 
         # Resize icon to fit the safe zone
         resized = source_img.copy()
-        resized = resized.resize((icon_size, icon_size), Image.LANCZOS)
+        resized = resized.resize((icon_size, icon_size), Image.Resampling.LANCZOS)
 
         # Paste centered
         canvas.paste(
@@ -156,6 +156,7 @@ def create_adaptive_icon_xml(res_dir):
 
 
 def main():
+    assert SOURCE_ICON is not None  # checked when the module loads
     print(f"Loading source icon: {SOURCE_ICON}")
     img = Image.open(SOURCE_ICON).convert("RGBA")
     print(f"  Source size: {img.size[0]}x{img.size[1]}")
@@ -171,7 +172,7 @@ def main():
     # 2. General PNG icon
     print("\n--- General PNG Icon ---")
     png_path = os.path.join(ASSETS_DIR, "icon.png")
-    resized_256 = img.resize((256, 256), Image.LANCZOS)
+    resized_256 = img.resize((256, 256), Image.Resampling.LANCZOS)
     resized_256.save(png_path, format="PNG", optimize=True)
     print(f"  Created: {png_path} (256x256)")
 

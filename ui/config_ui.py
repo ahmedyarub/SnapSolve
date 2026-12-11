@@ -5,6 +5,7 @@ import platform
 import sys
 import threading
 from pathlib import Path
+from typing import Any, cast
 
 # Ensure PyCharm's Stop button kills the process immediately, even when
 # a modal QDialog event loop (dialog.exec()) is blocking the main thread.
@@ -24,7 +25,7 @@ if platform.system() == "Windows":
 # Add parent directory to path so imports work when running this file directly
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
@@ -34,6 +35,7 @@ from PyQt6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QGraphicsColorizeEffect,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -50,6 +52,7 @@ from PyQt6.QtWidgets import (
 
 from app.config_validation import retirement_note
 from config.settings import get_audio_devices
+from core.ui.signals import pyqt_signal
 
 
 def load_json(path, default):
@@ -89,8 +92,8 @@ class RefreshableComboBox(QComboBox):
 class _IndexProgress(QObject):
     """Carries re-index progress from the worker thread to the dialog."""
 
-    step = pyqtSignal(int)
-    finished = pyqtSignal()
+    step = pyqt_signal(int)
+    finished = pyqt_signal()
 
 
 class ConfigUI(QDialog):
@@ -147,8 +150,8 @@ class ConfigUI(QDialog):
         self.prof_fallback_model.setEditable(True)
         self.prof_ocr_engine = QComboBox()
         self.prof_prompt = QComboBox()
-        self.output_mode_audio = None
-        self.output_mode_popup = None
+        self.output_mode_audio = QCheckBox("Text-to-Speech (Audio)")
+        self.output_mode_popup = QCheckBox("Popup Notification")
         self.should_run = None
         self.btn_save_run = None
         self.button_box = None
@@ -206,7 +209,7 @@ class ConfigUI(QDialog):
         self.warmup_tts = QCheckBox("Warmup TTS Engine")
         self.warmup_sr = QCheckBox("Warmup Speech Recognition")
         self.warmup_realtime_transcription = QCheckBox("Warmup Real-time Transcription")
-        self._current_profile_data = None
+        self._current_profile_data: dict | None = None
 
         # Real-time Analysis widgets
         self.realtime_analysis_tab = QWidget()
@@ -576,9 +579,6 @@ class ConfigUI(QDialog):
         layout.addRow("Default Source:", self.default_source_combo)
 
         # Output Mode
-        self.output_mode_popup = QCheckBox("Popup Notification")
-        self.output_mode_audio = QCheckBox("Text-to-Speech (Audio)")
-
         current_modes = self.config.get("output_mode", ["popup"])
         self.output_mode_popup.setChecked("popup" in current_modes)
         self.output_mode_audio.setChecked("audio" in current_modes)
@@ -1374,7 +1374,7 @@ class ConfigUI(QDialog):
             self.prof_correction_model.addItem(_model_label(m), m["id"])
 
         # Try to restore previous selection if valid
-        if hasattr(self, "_current_profile_data"):
+        if self._current_profile_data is not None:
             model_id = self._current_profile_data.get("model")
             fallback_id = self._current_profile_data.get("fallback_model")
 
@@ -1644,6 +1644,7 @@ class ConfigUI(QDialog):
             field_widget = field_item.widget()
             if label_widget is None or field_widget is None:
                 continue
+            assert isinstance(label_widget, QLabel)
             label_text = label_widget.text().strip()
             # Extract text from HTML bold labels like <b>Section</b>
             if label_text.startswith("<b>"):
@@ -1735,7 +1736,6 @@ class ConfigUI(QDialog):
     def _start_blink(self, widget: QWidget):
         """Start a blink animation on the target widget (4 on/off cycles)."""
         from PyQt6.QtGui import QColor
-        from PyQt6.QtWidgets import QGraphicsColorizeEffect
 
         self._stop_blink()  # Clean up any previous blink
         self._highlighted_widget = widget
@@ -1762,7 +1762,7 @@ class ConfigUI(QDialog):
         self._blink_on = not self._blink_on
         try:
             effect = self._highlighted_widget.graphicsEffect()
-            if effect is not None:
+            if isinstance(effect, QGraphicsColorizeEffect):
                 effect.setStrength(0.6 if self._blink_on else 0.0)
                 if self._blink_on:
                     self._blink_count += 1
@@ -2146,7 +2146,8 @@ class ConfigUI(QDialog):
             cancelled = threading.Event()
             progress.canceled.connect(cancelled.set)
 
-            relay = _IndexProgress(progress)
+            # PyQt6 6.12 stubs type parent as typing.Self
+            relay = _IndexProgress(cast(Any, progress))
 
             def on_step(done: int) -> None:
                 progress.setValue(done)

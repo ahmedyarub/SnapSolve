@@ -81,7 +81,7 @@ class GoogleGenAIEngine(LLMEngine):
         return True
 
     @staticmethod
-    def _check_cancelled(cancel_event: threading.Event):
+    def _check_cancelled(cancel_event: threading.Event | None):
         """Check if operation is cancelled."""
         return cancel_event and cancel_event.is_set()
 

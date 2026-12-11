@@ -35,7 +35,7 @@ class AudioEnhancer:
         self.meter = None
         self._check_dependencies()
 
-        if HAS_PYLOUDNORM:
+        if pyln is not None:
             self.meter = pyln.Meter(sample_rate)
 
     @staticmethod
@@ -56,17 +56,18 @@ class AudioEnhancer:
     def butter_highpass(cutoff, fs, order=5):
         nyq = 0.5 * fs
         normal_cutoff = cutoff / nyq
+        assert butter is not None  # highpass_filter checks for scipy first
         b, a = butter(order, normal_cutoff, btype="high", analog=False)
         return b, a
 
     def highpass_filter(self, data, cutoff=80.0):
-        if not HAS_SCIPY:
+        if lfilter is None:
             return data
         b, a = self.butter_highpass(cutoff, self.sample_rate)
         return lfilter(b, a, data)
 
     def denoise(self, data):
-        if not HAS_NOISEREDUCE:
+        if nr is None:
             return data
         try:
             return nr.reduce_noise(
@@ -77,7 +78,7 @@ class AudioEnhancer:
             return data
 
     def normalize_loudness(self, data, target_lufs=-23.0):
-        if not HAS_PYLOUDNORM or self.meter is None:
+        if pyln is None or self.meter is None:
             return data
         try:
             loudness = self.meter.integrated_loudness(data)

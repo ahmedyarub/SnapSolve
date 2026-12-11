@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 import wave
+from typing import Any, cast
 
 import numpy as np
 import pyaudio
@@ -18,7 +19,7 @@ logging.basicConfig(
     level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s"
 )
 
-from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QObject  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication,
     QCheckBox,
@@ -43,6 +44,12 @@ if whisperlive_path not in sys.path:
     sys.path.insert(0, whisperlive_path)
 
 from whisper_live.client import TranscriptionClient as WhisperLiveTranscriptionClient  # noqa: E402
+
+# The project root, for pyqt_signal (pyqtSignal typed to match the runtime).
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
+from core.ui.signals import pyqt_signal  # noqa: E402
 
 # --- Language data (self-contained, no imports from main app) ---
 # (display_name, whisper_code, google_locale, piper_model_basename)
@@ -162,14 +169,14 @@ def start_whisperlive_service():
 
 
 class WorkerSignals(QObject):
-    update_volume = pyqtSignal(int)
-    update_heard = pyqtSignal(str)
-    append_heard = pyqtSignal(str)
-    playback_started = pyqtSignal()
-    playback_finished = pyqtSignal()
-    record_finished = pyqtSignal()
-    transcription_finished = pyqtSignal()
-    log_message = pyqtSignal(str)
+    update_volume = pyqt_signal(int)
+    update_heard = pyqt_signal(str)
+    append_heard = pyqt_signal(str)
+    playback_started = pyqt_signal()
+    playback_finished = pyqt_signal()
+    record_finished = pyqt_signal()
+    transcription_finished = pyqt_signal()
+    log_message = pyqt_signal(str)
 
 
 class SoundTestApp(QMainWindow):
@@ -335,9 +342,9 @@ class SoundTestApp(QMainWindow):
                 name = info["name"]
                 desc = f"[{host_api}] {name} (Index: {i})"
 
-                if info["maxOutputChannels"] > 0:
+                if int(info["maxOutputChannels"]) > 0:
                     self.out_combo.addItem(desc, i)
-                if info["maxInputChannels"] > 0:
+                if int(info["maxInputChannels"]) > 0:
                     self.in_combo.addItem(desc, i)
             except Exception as e:
                 logging.warning(f"Failed to load device index {i}: {e}")
@@ -843,6 +850,7 @@ class SoundTestApp(QMainWindow):
                     return False
                 continue
 
+            assert self.transcription_client is not None  # set when success is True
             client = self.transcription_client.client
             success, error = self._wait_for_client_ready(client)
 
@@ -939,7 +947,8 @@ class SoundTestApp(QMainWindow):
             if server_ready_event is not None:
                 server_ready_event.set()
 
-            client = self.transcription_client.client
+            # Set by the connect above.
+            client = cast(Any, self.transcription_client).client
 
             enhancer = None
             if self.enable_audio_enhancement_cb.isChecked():
@@ -1167,7 +1176,8 @@ class SoundTestApp(QMainWindow):
                 f"Starting microphone monitoring on {device_name}..."
             )
             with sr.Microphone(device_index=device_index) as source:
-                stream = source.stream
+                # Opened by Microphone.__enter__, so never None here.
+                stream = cast(sr.Microphone.MicrophoneStream, source.stream)
                 while not self.playback_done:
                     try:
                         data = stream.read(source.CHUNK)
@@ -1230,7 +1240,8 @@ class SoundTestApp(QMainWindow):
                 self.signals.log_message.emit(f"Starting recording on {device_name}...")
 
                 with sr.Microphone(device_index=device_index) as source:
-                    stream = source.stream
+                    # Opened by Microphone.__enter__, so never None here.
+                    stream = cast(sr.Microphone.MicrophoneStream, source.stream)
 
                     while not self.playback_done:
                         try:

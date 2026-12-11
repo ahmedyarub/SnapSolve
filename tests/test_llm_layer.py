@@ -2,6 +2,7 @@
 
 import threading
 import time
+from typing import Any, cast
 
 import pytest
 
@@ -274,13 +275,14 @@ def _gemini_embedder(models):
     from core.llm.embeddings import GeminiEmbeddingEngine
 
     engine = GeminiEmbeddingEngine(api_key="test-key")
-    engine._client = SimpleNamespace(models=models)
+    engine._client = cast(Any, SimpleNamespace(models=models))  # a fake genai.Client
     return engine
 
 
 def test_gemini_embeddings_send_one_content_per_text():
     models = _FakeEmbedModels()
     vectors = _gemini_embedder(models).embed_texts(["a", "b", "c"])
+    assert models.contents is not None
     # A plain list of strings would be embedded as ONE multimodal input.
     assert [c.parts[0].text for c in models.contents] == ["a", "b", "c"]
     assert vectors.shape == (3, 768)

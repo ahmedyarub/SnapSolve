@@ -67,7 +67,9 @@ def test_restoring_sink_handles_placeholders_split_across_chunks():
 class _Echo(LLMEngine):
     """Streams back what it received, history first."""
 
-    supports_images = False
+    @property
+    def supports_images(self):
+        return False
 
     def warmup(self, status_callback=None):
         return True
@@ -83,6 +85,7 @@ class _Echo(LLMEngine):
     ):
         history = " | ".join(u + " / " + a for u, a in self.history_turns(True))
         self.sent = f"{history} || {prompt}"
+        assert sink is not None  # the tests stream into a CollectSink
         for piece in (self.sent[i : i + 5] for i in range(0, len(self.sent), 5)):
             sink.process_chunk(piece)
         return self.sent

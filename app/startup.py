@@ -119,6 +119,8 @@ if platform.system() == "Windows":
 def _initialize_qt_app():
     """Initialize PyQt application."""
     import PyQt6.QtWebEngineWidgets  # noqa: F401  Force early import to prevent crash
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication
 
     app = QApplication.instance()
     if not app:

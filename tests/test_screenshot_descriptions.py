@@ -25,6 +25,7 @@ class _Vision:
         self.images = []
 
     def generate(self, prompt, image_path=None, **_kwargs):
+        assert image_path is not None  # descriptions always send the screenshot
         with Image.open(image_path) as img:
             self.images.append(img.size)
         return "  Terminal showing a KeyError traceback in main.py  "

@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from core.sources import ui_text
+from core.sources.ocr.base import OCREngine
 from core.sources.screenshot import ScreenshotSource
 from core.sources.ui_text import assemble_lines
 
@@ -21,11 +22,11 @@ def test_pieces_become_lines_in_reading_order():
     assert assemble_lines(pieces) == "Title\nHello world\nLast line"
 
 
-class _OCR:
+class _OCR(OCREngine):
     def __init__(self):
         self.calls = 0
 
-    def extract_text(self, image_path, status_callback=None):
+    def extract_text(self, image_path, status_callback=None, cancel_event=None):
         self.calls += 1
         return "from OCR"
 

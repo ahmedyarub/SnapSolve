@@ -222,11 +222,9 @@ class PeriodicScreenshotService:
     # Internal — capture
     # ------------------------------------------------------------------
 
-    def _screenshots_dir(self) -> str | None:
-        """Return the screenshots directory for the current session, or None."""
-        session_id = self._session_manager.current_session_id
-        if not session_id:
-            return None
+    @staticmethod
+    def _screenshots_dir(session_id: str) -> str:
+        """Return (and create) the screenshots directory of the session."""
         from core.session_manager import _session_screenshots_dir
 
         screenshots_dir = _session_screenshots_dir(session_id)
@@ -236,10 +234,11 @@ class PeriodicScreenshotService:
     def _capture_screenshot(self) -> None:
         """Capture a full-screen screenshot and save it to the session folder."""
         try:
-            save_dir = self._screenshots_dir()
-            if not save_dir:
+            session_id = self._session_manager.current_session_id
+            if not session_id:
                 logger.debug("No active session — skipping periodic screenshot")
                 return
+            save_dir = self._screenshots_dir(session_id)
 
             img = ImageGrab.grab()
 
@@ -274,7 +273,6 @@ class PeriodicScreenshotService:
             if self._config.get("describe_screenshots", False):
                 from core.screenshot_descriptions import get_describer
 
-                session_id = self._session_manager.current_session_id
                 get_describer(self._config).enqueue(session_id, [filepath])
 
         except Exception as exc:

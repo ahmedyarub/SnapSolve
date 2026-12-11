@@ -30,6 +30,14 @@ try
         throw "Ruff format check failed. Run 'ruff format .' to fix it."
     }
 
+    # 1b. Types: basedpyright, "standard" mode (pyrightconfig.json)
+    Write-Host "Running type checks (basedpyright)..." -ForegroundColor Yellow
+    & (Join-Path (Split-Path $Python) "basedpyright.exe")
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw "Type check failed."
+    }
+
     # 2. Unit tests (pytest.ini selects the suite)
     Write-Host "Running unit tests (pytest)..." -ForegroundColor Yellow
     & $Python -m pytest -q

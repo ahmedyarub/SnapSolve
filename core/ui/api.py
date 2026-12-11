@@ -61,7 +61,7 @@ def set_app_processing_state(is_processing):
     ui_signals.set_processing_state.emit(is_processing)
 
 
-def show_popup(text, auto_close=5000, opacity=0.8, is_result=False):
+def show_popup(text, auto_close: int | None = 5000, opacity=0.8, is_result=False):
     ui_signals.show_popup.emit(
         {
             "text": text,

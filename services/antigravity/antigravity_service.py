@@ -20,7 +20,9 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from google.antigravity import Agent, LocalAgentConfig
+
+# noinspection PyUnresolvedReferences
+from google.antigravity import Agent, LocalAgentConfig  # pyright: ignore[reportMissingImports]  # installed only in this service's own venv
 from pydantic import BaseModel
 
 logging.basicConfig(
@@ -51,8 +53,9 @@ async def _get_or_create_agent(
                 model=model or "gemini-3.8-flash",
                 system_instructions=system_instructions or "",
             )
-            _agent = Agent(config)
-            await _agent.__aenter__()
+            agent = Agent(config)
+            _agent = agent
+            await agent.__aenter__()
             logger.info("Agent created and ready.")
         return _agent
 

@@ -55,21 +55,24 @@ def _whisper_model(model_name):
 
 @functools.lru_cache(maxsize=2)
 def _whisperx_model(model_name):
-    import whisperx
+    # noinspection PyUnresolvedReferences
+    import whisperx  # pyright: ignore[reportMissingImports]  # installed only in this service's own venv
 
     return whisperx.load_model(model_name, DEVICE, compute_type=COMPUTE_TYPE)
 
 
 @functools.lru_cache(maxsize=4)
 def _align_model(language_code):
-    import whisperx
+    # noinspection PyUnresolvedReferences
+    import whisperx  # pyright: ignore[reportMissingImports]  # installed only in this service's own venv
 
     return whisperx.load_align_model(language_code=language_code, device=DEVICE)
 
 
 @functools.lru_cache(maxsize=1)
 def _diarization_pipeline(hf_token):
-    from whisperx.diarize import DiarizationPipeline
+    # noinspection PyUnresolvedReferences
+    from whisperx.diarize import DiarizationPipeline  # pyright: ignore[reportMissingImports]  # installed only in this service's own venv
 
     return DiarizationPipeline(token=hf_token, device=DEVICE)
 
@@ -91,7 +94,8 @@ def diarize_mic(wav_path, speaker_name, model_name="base"):
 
 def diarize_loopback(wav_path, model_name="base"):
     # Use whisperx to transcribe and diarize loopback
-    import whisperx
+    # noinspection PyUnresolvedReferences
+    import whisperx  # pyright: ignore[reportMissingImports]  # installed only in this service's own venv
 
     logging.info(
         f"Transcribing and diarizing loopback with whisperx ({model_name}) on {DEVICE}..."

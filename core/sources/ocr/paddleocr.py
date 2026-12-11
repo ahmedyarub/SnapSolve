@@ -22,7 +22,6 @@ _WARMUP_IMAGE = "test_image.png"
 
 class LocalPaddleOCREngine(OCREngine):
     def __init__(self, status_callback=None, warmup=True):
-        self.ocr = None
         if status_callback:
             status_callback("Initializing PaddleOCR...")
         try:

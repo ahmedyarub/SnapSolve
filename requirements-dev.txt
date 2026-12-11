@@ -1,3 +1,9 @@
 # Lint and test tools, the same versions locally (scripts/verify.ps1) and in CI.
 pytest==9.2.0
 ruff==0.17.7
+basedpyright==1.40.2
+# Type stubs, the same ones the Qodana analysis installs (scripts/qodana_bootstrap.sh).
+# numpy-typing-compat comes in one build per NumPy minor: keep it on the locked NumPy's.
+scipy-stubs==1.18.1.1
+types-pyaudio==0.2.16.20261122
+numpy-typing-compat==20261209.2.3

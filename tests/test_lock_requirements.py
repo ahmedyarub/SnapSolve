@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "lock_requirements.py"
 _spec = importlib.util.spec_from_file_location("lock_requirements", _SCRIPT)
+assert _spec is not None and _spec.loader is not None  # a .py path: a source loader
 lock = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lock)
 

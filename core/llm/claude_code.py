@@ -144,7 +144,7 @@ class ClaudeCodeEngine(LLMEngine):
         self,
         content: list[dict],
         status_callback,
-        sink: Sink,
+        sink: Sink | None,
         is_main: bool,
         cancel_event: threading.Event | None,
     ) -> str:
@@ -174,10 +174,13 @@ class ClaudeCodeEngine(LLMEngine):
             )
         except OSError as e:
             return f"Error starting Claude CLI: {e}"
+        # All three streams were opened with PIPE.
+        stdin, stdout, stderr = process.stdin, process.stdout, process.stderr
+        assert stdin is not None and stdout is not None and stderr is not None
 
         stderr_lines: list[str] = []
         stderr_thread = threading.Thread(
-            target=lambda: stderr_lines.extend(process.stderr), daemon=True
+            target=lambda: stderr_lines.extend(stderr), daemon=True
         )
         stderr_thread.start()
 
@@ -200,11 +203,9 @@ class ClaudeCodeEngine(LLMEngine):
         threading.Thread(target=_kill_on_cancel_or_timeout, daemon=True).start()
 
         try:
-            process.stdin.write(json.dumps(user_message) + "\n")
-            process.stdin.close()
-            answer, error = self._consume_stream(
-                process.stdout, sink, is_main, cancel_event
-            )
+            stdin.write(json.dumps(user_message) + "\n")
+            stdin.close()
+            answer, error = self._consume_stream(stdout, sink, is_main, cancel_event)
             process.wait()
         except OSError as e:
             process.kill()
@@ -227,7 +228,7 @@ class ClaudeCodeEngine(LLMEngine):
 
     @staticmethod
     def _consume_stream(
-        stdout, sink: Sink, is_main: bool, cancel_event
+        stdout, sink: Sink | None, is_main: bool, cancel_event
     ) -> tuple[str, str | None]:
         """Reads stream-json events, forwarding whole lines of text to the sink.
 
@@ -285,7 +286,7 @@ class ClaudeCodeEngine(LLMEngine):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -300,7 +301,7 @@ class ClaudeCodeEngine(LLMEngine):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:

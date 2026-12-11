@@ -11,10 +11,12 @@ app = QApplication(sys.argv)
 view = QWebEngineView()
 from PyQt6.QtWebEngineCore import QWebEngineSettings  # noqa: E402
 
-view.settings().setAttribute(
+settings = view.settings()
+assert settings is not None  # the settings of the view's default page
+settings.setAttribute(
     QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
 )
-view.settings().setAttribute(
+settings.setAttribute(
     QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
 )
 view.resize(800, 600)
@@ -32,9 +34,11 @@ pending = [json.dumps("Hello world from **Python** using `file://`")]
 def on_load_finished(ok):
     with open("test_popup.log", "w") as f:
         f.write(f"Load finished: {ok}\n")
+    page = view.page()
+    assert page is not None  # the view's default page, which just loaded
     for js_text in pending:
         code = f"updateContent({js_text});"
-        view.page().runJavaScript(code)
+        page.runJavaScript(code)
 
     def write_html(html):
         with open("test_popup.log", "a", encoding="utf-8") as f:
@@ -44,7 +48,7 @@ def on_load_finished(ok):
 
     from PyQt6.QtCore import QTimer
 
-    QTimer.singleShot(500, lambda: view.page().toHtml(write_html))
+    QTimer.singleShot(500, lambda: page.toHtml(write_html))
 
 
 view.loadFinished.connect(on_load_finished)

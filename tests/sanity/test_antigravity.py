@@ -22,6 +22,7 @@ import asyncio
 import os
 import sys
 import time
+from typing import cast
 
 
 def list_models() -> bool:
@@ -47,7 +48,9 @@ def list_models() -> bool:
 
         count = 0
         for model in models:
-            model_id = model.name.replace("models/", "")
+            model_id = cast(str, model.name).replace(
+                "models/", ""
+            )  # listed models have names
             desc = getattr(model, "display_name", "") or ""
             print(f"  {model_id:<40} {desc}")
             count += 1
@@ -63,7 +66,8 @@ def list_models() -> bool:
 async def test_agent(prompt: str, model: str | None = None) -> bool:
     """Create an Agent, send a prompt, and stream the response."""
     try:
-        from google.antigravity import Agent, LocalAgentConfig
+        # noinspection PyUnresolvedReferences
+        from google.antigravity import Agent, LocalAgentConfig  # pyright: ignore[reportMissingImports]  # installed only in the Antigravity service's venv
     except ImportError:
         print("✗ google-antigravity is not installed.")
         print("  Install it with: pip install google-antigravity")

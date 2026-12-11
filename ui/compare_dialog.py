@@ -1,8 +1,9 @@
 """Session Browser: replay a session's prompts against chosen models."""
 
 import threading
+from typing import Any, cast
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
+from PyQt6.QtCore import QObject, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QComboBox,
@@ -17,6 +18,7 @@ from PyQt6.QtWidgets import (
 
 from app.config_validation import load_models_data
 from core import model_compare
+from core.ui.signals import pyqt_signal
 
 SLOT_COUNT = 3
 
@@ -24,8 +26,8 @@ SLOT_COUNT = 3
 class _Relay(QObject):
     """Carries progress and the result from the worker thread to the GUI."""
 
-    step = pyqtSignal(int, int)
-    finished = pyqtSignal(str, str)  # report path, error
+    step = pyqt_signal(int, int)
+    finished = pyqt_signal(str, str)  # report path, error
 
 
 def model_choices(models_data: dict) -> list[tuple[str, str]]:
@@ -100,7 +102,8 @@ def run_comparison(parent: QWidget, session_id: str, prompt_count: int) -> None:
     progress.setWindowTitle("Compare Models")
     cancel = threading.Event()
     progress.canceled.connect(cancel.set)
-    relay = _Relay(progress)
+    # PyQt6 6.12 stubs type parent as typing.Self
+    relay = _Relay(cast(Any, progress))
 
     def on_step(done: int, total: int) -> None:
         progress.setMaximum(total)

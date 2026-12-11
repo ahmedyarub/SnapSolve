@@ -5,10 +5,13 @@ import ctypes.wintypes
 import logging
 import platform
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import keyboard
 import pyautogui
+
+if TYPE_CHECKING:
+    from _ctypes import CFuncPtr
 
 # Disable pyautogui's default 0.1 s pause after every call — critical for
 # real-time mouse control.  Without this the server processes moves at ~10 Hz
@@ -72,7 +75,7 @@ class MouseBlocker:
         self._lock = threading.Lock()
         # Must keep a reference to prevent garbage collection while the hook
         # is installed.
-        self._hook_proc: _HOOKPROC | None = None
+        self._hook_proc: CFuncPtr | None = None  # a _HOOKPROC
         self._idle_timer: threading.Timer | None = None
 
     # ------------------------------------------------------------------

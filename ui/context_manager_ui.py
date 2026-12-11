@@ -67,10 +67,10 @@ class ContextManagerDialog(QDialog):
         self.config = self.session_manager.get_context_config()
 
         # UI widgets (defined before _build_ui)
-        self.cb_transcribed = None
-        self.cb_questions = None
-        self.cb_answers = None
-        self.folder_input = None
+        self.cb_transcribed = QCheckBox("Include Transcribed Text")
+        self.cb_questions = QCheckBox("Include Previous Questions")
+        self.cb_answers = QCheckBox("Include Previous Answers")
+        self.folder_input = QLineEdit(self.config.get("project_folder", ""))
         self.folder_completer = None
         self.btn_browse = None
         self.btn_import = None
@@ -87,19 +87,16 @@ class ContextManagerDialog(QDialog):
         cat_group = QGroupBox("Context Categories")
         cat_layout = QVBoxLayout(cat_group)
 
-        self.cb_transcribed = QCheckBox("Include Transcribed Text")
         self.cb_transcribed.setChecked(
             self.config.get("include_transcribed_text", False)
         )
         cat_layout.addWidget(self.cb_transcribed)
 
-        self.cb_questions = QCheckBox("Include Previous Questions")
         self.cb_questions.setChecked(
             self.config.get("include_previous_questions", False)
         )
         cat_layout.addWidget(self.cb_questions)
 
-        self.cb_answers = QCheckBox("Include Previous Answers")
         self.cb_answers.setChecked(self.config.get("include_previous_answers", False))
         cat_layout.addWidget(self.cb_answers)
 
@@ -108,7 +105,6 @@ class ContextManagerDialog(QDialog):
         # Project Folder
         folder_group = QGroupBox("Project Folder (Local Context)")
         folder_layout = QHBoxLayout(folder_group)
-        self.folder_input = QLineEdit(self.config.get("project_folder", ""))
         self.folder_input.setPlaceholderText("Select project directory...")
 
         # Autocomplete from recent folder paths

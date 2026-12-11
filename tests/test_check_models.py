@@ -11,6 +11,7 @@ _PATH = os.path.join(
     "check_models.py",
 )
 _spec = importlib.util.spec_from_file_location("check_models", _PATH)
+assert _spec is not None and _spec.loader is not None  # a .py path: a source loader
 check_models = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_models)
 
@@ -49,6 +50,7 @@ class _Echo(LLMEngine):
         is_main=True,
         cancel_event=None,
     ):
+        assert sink is not None  # check_model streams into a CollectSink
         sink.process_chunk(self.answer)
         return self.answer
 

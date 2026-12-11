@@ -9,6 +9,7 @@ _PATH = os.path.join(
     "dependency_drift.py",
 )
 _spec = importlib.util.spec_from_file_location("dependency_drift", _PATH)
+assert _spec is not None and _spec.loader is not None  # a .py path: a source loader
 drift = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(drift)
 

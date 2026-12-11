@@ -27,11 +27,11 @@ class UrlInputWidget(DraggableWidgetMixin, QWidget):
             "background-color: rgba(30, 30, 30, 204); border: 2px solid #555; border-radius: 8px;"
         )
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(10, 4, 10, 10)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(10, 4, 10, 10)
 
         self.drag_handle = _DragHandleBar(self)
-        self.layout.addWidget(self.drag_handle)
+        self.main_layout.addWidget(self.drag_handle)
 
         self.line_edit = QLineEdit()
         self.line_edit.setPlaceholderText("Enter URL to load...")
@@ -39,7 +39,7 @@ class UrlInputWidget(DraggableWidgetMixin, QWidget):
             "background-color: rgba(45, 45, 45, 180); color: white; border: none; font-size: 16px; padding: 5px;"
         )
         self.line_edit.returnPressed.connect(self._handle_submit)
-        self.layout.addWidget(self.line_edit)
+        self.main_layout.addWidget(self.line_edit)
 
     def apply_opacity(self, opacity: float):
         self._bg_opacity = opacity
@@ -64,7 +64,9 @@ class UrlInputWidget(DraggableWidgetMixin, QWidget):
             self.hide()
 
     def update_position(self):
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         w = int(screen.width() * 0.4)
         h = 80
         x = (screen.width() - w) // 2

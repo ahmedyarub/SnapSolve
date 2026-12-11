@@ -31,14 +31,14 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
             "background-color: rgba(30, 30, 30, 230); border: 1px solid #444; border-radius: 8px;"
         )
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(10, 10, 10, 10)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(10, 10, 10, 10)
 
         self.is_multi_selecting = False
 
         # Drag Handle Bar (replaces the old close-button-only top bar)
         self.drag_handle = _DragHandleBar(self)
-        self.layout.addWidget(self.drag_handle)
+        self.main_layout.addWidget(self.drag_handle)
 
         # Buttons
         self.buttons = {}
@@ -58,7 +58,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
             btn = QPushButton(text)
             btn.setStyleSheet(style)
             btn.clicked.connect(lambda: call_action(action))
-            self.layout.addWidget(btn)
+            self.main_layout.addWidget(btn)
             self.buttons[name] = btn
             return btn
 
@@ -71,7 +71,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
         self.btn_record.stop_recording.connect(
             lambda is_long_press: call_action("stop_record", is_long_press)
         )
-        self.layout.addWidget(self.btn_record)
+        self.main_layout.addWidget(self.btn_record)
         self.buttons["record"] = self.btn_record
 
         self.btn_capture = create_btn("capture", "📸 Capture", "capture")
@@ -87,7 +87,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
         self.chk_autosubmit = QCheckBox("Autosubmit")
         self.chk_autosubmit.setStyleSheet(chk_style)
         self.chk_autosubmit.setChecked(True)
-        self.layout.addWidget(self.chk_autosubmit)
+        self.main_layout.addWidget(self.chk_autosubmit)
 
         self.btn_end_multi = create_btn(
             "end_multi", "✅ End Multi", "end_multi_capture"
@@ -103,25 +103,25 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
         self.btn_sessions.clicked.connect(
             lambda: ui_signals.open_session_browser.emit()
         )
-        self.layout.addWidget(self.btn_sessions)
+        self.main_layout.addWidget(self.btn_sessions)
         self.buttons["sessions"] = self.btn_sessions
 
         self.btn_context = QPushButton("🧠 Context")
         self.btn_context.setStyleSheet(btn_style)
         self.btn_context.clicked.connect(lambda: ui_signals.open_context_manager.emit())
-        self.layout.addWidget(self.btn_context)
+        self.main_layout.addWidget(self.btn_context)
         self.buttons["context"] = self.btn_context
 
         self.btn_pair = QPushButton("📱 Pair Phone")
         self.btn_pair.setStyleSheet(btn_style)
         self.btn_pair.clicked.connect(lambda: ui_signals.show_pairing.emit())
-        self.layout.addWidget(self.btn_pair)
+        self.main_layout.addWidget(self.btn_pair)
         self.buttons["pair"] = self.btn_pair
 
         self.btn_settings = QPushButton("⚙ Settings")
         self.btn_settings.setStyleSheet(btn_style)
         self.btn_settings.clicked.connect(lambda: ui_signals.open_settings.emit())
-        self.layout.addWidget(self.btn_settings)
+        self.main_layout.addWidget(self.btn_settings)
         self.buttons["settings"] = self.btn_settings
 
         # Profile selector; the app fills it (set_profile_choices) at startup.
@@ -136,7 +136,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
         )
         self._filling_profiles = False
         self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
-        self.layout.addWidget(self.profile_combo)
+        self.main_layout.addWidget(self.profile_combo)
         self.profile_combo.hide()
 
         self.btn_periodic_screenshots = create_btn(
@@ -167,7 +167,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
         if en_idx >= 0:
             self.lang_combo.setCurrentIndex(en_idx)
         self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
-        self.layout.addWidget(self.lang_combo)
+        self.main_layout.addWidget(self.lang_combo)
         self.lang_combo.hide()
 
         # Translation status label (visible only in audio mode)
@@ -177,7 +177,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
             " border: none; padding: 4px; border-radius: 4px; font-size: 11px;}"
         )
         self.translation_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.layout.addWidget(self.translation_label)
+        self.main_layout.addWidget(self.translation_label)
         self.translation_label.hide()
 
         # Volume Progress Bar
@@ -199,7 +199,7 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
             }
             """
         )
-        self.layout.addWidget(self.volume_bar)
+        self.main_layout.addWidget(self.volume_bar)
         self.volume_bar.hide()
         self.show_audio_volume_bar_setting = True
         ui_signals.update_volume.connect(self.volume_bar.setValue)
@@ -234,7 +234,9 @@ class PanelWidget(DraggableWidgetMixin, QWidget):
     def update_position(self):
         if self._has_been_moved:
             return
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         x = 20
         y = screen.height() - self.height() - 50
         self.move(x, y)

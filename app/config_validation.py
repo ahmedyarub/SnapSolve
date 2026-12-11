@@ -42,7 +42,8 @@ def model_entry(models_data: dict, engine: str, model_id: str) -> dict | None:
 
 def retirement_date(entry: dict | None) -> datetime.date | None:
     """The model's ``retires`` date (ISO, from llm_models.json), if it has one."""
-    value = (entry or {}).get("retires")
+    entry = entry or {}
+    value = entry.get("retires")
     if not value:
         return None
     try:

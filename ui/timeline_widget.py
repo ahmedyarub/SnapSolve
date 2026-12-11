@@ -7,8 +7,9 @@ interaction types, a draggable playhead, and contextual transcription display.
 import logging
 import os
 from datetime import datetime
+from typing import Any, cast
 
-from PyQt6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import (
     QBrush,
     QColor,
@@ -36,6 +37,8 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from core.ui.signals import pyqt_signal
 
 logger = logging.getLogger(__name__)
 
@@ -154,10 +157,11 @@ class _ThumbnailCache:
 class _FilmstripWidget(QWidget):
     """Horizontally scrollable strip of screenshot thumbnails."""
 
-    thumbnailClicked = pyqtSignal(int)  # index into screenshot events
+    thumbnailClicked = pyqt_signal(int)  # index into screenshot events
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._screenshots: list[dict] = []  # list of event dicts (type="screenshot")
         self._time_start: float = 0.0
         self._time_end: float = 1.0
@@ -226,6 +230,7 @@ class _FilmstripWidget(QWidget):
 
     # noinspection PyPep8Naming
     def paintEvent(self, event: QPaintEvent | None) -> None:
+        assert event is not None
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -300,6 +305,7 @@ class _FilmstripWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mouseMoveEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         old = self._hovered_index
         self._hovered_index = self._hit_test(event.pos())
         if old != self._hovered_index:
@@ -319,6 +325,7 @@ class _FilmstripWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         idx = self._hit_test(event.pos())
         if idx >= 0:
             self._selected_index = idx
@@ -454,7 +461,8 @@ class _AppTrackWidget(QWidget):
     """Horizontal track showing coloured spans for each active application."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._spans: list[_AppSpan] = []
         self._time_start: float = 0.0
         self._time_end: float = 1.0
@@ -547,6 +555,7 @@ class _AppTrackWidget(QWidget):
 
     # noinspection PyPep8Naming
     def paintEvent(self, event: QPaintEvent | None) -> None:
+        assert event is not None
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -611,6 +620,7 @@ class _AppTrackWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mouseMoveEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         old = self._hovered_index
         self._hovered_index = self._hit_test(event.pos())
         if old != self._hovered_index:
@@ -651,10 +661,11 @@ class _AppTrackWidget(QWidget):
 class _EventTrackWidget(QWidget):
     """Horizontal track with coloured markers for each session event."""
 
-    eventClicked = pyqtSignal(dict)  # the event dict
+    eventClicked = pyqt_signal(dict)  # the event dict
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._events: list[dict] = []  # non-screenshot events
         self._time_start: float = 0.0
         self._time_end: float = 1.0
@@ -756,6 +767,7 @@ class _EventTrackWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mouseMoveEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         old = self._hovered_index
         self._hovered_index = self._hit_test(event.pos())
         if old != self._hovered_index:
@@ -790,6 +802,7 @@ class _EventTrackWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         idx = self._hit_test(event.pos())
         if idx >= 0:
             self.eventClicked.emit(self._events[idx])
@@ -818,10 +831,11 @@ class _TimeRulerWidget(QWidget):
     the ruler moves the playhead to that time, and dragging slides it.
     """
 
-    playheadMoved = pyqtSignal(float)  # timestamp
+    playheadMoved = pyqt_signal(float)  # timestamp
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._time_start: float = 0.0
         self._time_end: float = 1.0
         self._total_width: int = _MIN_FILMSTRIP_WIDTH
@@ -915,6 +929,7 @@ class _TimeRulerWidget(QWidget):
 
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None) -> None:
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             self._dragging = True
             ts = self.x_to_time(int(event.position().x()))
@@ -943,7 +958,7 @@ class _TranscriptionPanel(QFrame):
     approximate timestamp so the parent can navigate the timeline.
     """
 
-    lineClicked = pyqtSignal(float)  # timestamp of the clicked line
+    lineClicked = pyqt_signal(float)  # timestamp of the clicked line
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1031,6 +1046,7 @@ class _TranscriptionPanel(QFrame):
 
     def _apply_search_highlight(self) -> None:
         doc = self._text_browser.document()
+        assert doc is not None
         # Reset previous formats (simplest way is to just let the HTML re-render, but we only have text)
         # Actually, to clear previous highlights, we can just re-set the HTML!
         self._render_html()
@@ -1129,6 +1145,7 @@ class _TranscriptionPanel(QFrame):
         from PyQt6.QtWidgets import QTextEdit
 
         doc = self._text_browser.document()
+        assert doc is not None
         block = doc.findBlockByNumber(best_idx)
         if block.isValid():
             cursor = QTextCursor(block)
@@ -1155,7 +1172,8 @@ class _PlayheadOverlay(QWidget):
     """
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._time_start: float = 0.0
         self._time_end: float = 1.0
         self.playhead_time: float = 0.0
@@ -1235,11 +1253,12 @@ class SessionTimelineWidget(QWidget):
     """Screenpipe-inspired session timeline with filmstrip, event markers,
     time ruler, and transcription context."""
 
-    screenshotSelected = pyqtSignal(str)  # absolute path to full-res screenshot
-    interactionSelected = pyqtSignal(int)  # interaction index in history
+    screenshotSelected = pyqt_signal(str)  # absolute path to full-res screenshot
+    interactionSelected = pyqt_signal(int)  # interaction index in history
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._session_id: str | None = None
         self._all_events: list[dict] = []
         self._screenshot_events: list[dict] = []
@@ -1370,11 +1389,13 @@ class SessionTimelineWidget(QWidget):
         content_layout.addWidget(self._scroll)
 
         # Allow dragging playhead anywhere
-        self._tracks_container.installEventFilter(self)
-        self._filmstrip.installEventFilter(self)
-        self._app_track.installEventFilter(self)
-        self._event_track.installEventFilter(self)
-        self._ruler.installEventFilter(self)
+        # PyQt6 6.12 stubs type installEventFilter's argument as typing.Self
+        event_filter = cast(Any, self)
+        self._tracks_container.installEventFilter(event_filter)
+        self._filmstrip.installEventFilter(event_filter)
+        self._app_track.installEventFilter(event_filter)
+        self._event_track.installEventFilter(event_filter)
+        self._ruler.installEventFilter(event_filter)
 
         # Playhead overlay (purely visual — mouse events pass through)
         self._playhead = _PlayheadOverlay(self._tracks_container)
@@ -1411,7 +1432,9 @@ class SessionTimelineWidget(QWidget):
     # a filter receives any watched object, so the override keeps QObject | None.
     # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None) -> bool:
+        assert event is not None
         if event.type() == QEvent.Type.MouseButtonPress:
+            assert isinstance(event, QMouseEvent)
             if event.button() == Qt.MouseButton.LeftButton:
                 if obj in (
                     self._tracks_container,
@@ -1422,6 +1445,7 @@ class SessionTimelineWidget(QWidget):
                 ):
                     pos = event.position().toPoint()
                     if obj != self._tracks_container:
+                        assert isinstance(obj, QWidget)
                         pos = obj.mapTo(self._tracks_container, pos)
                     playhead_x = self._playhead.time_to_x(self._playhead.playhead_time)
                     if abs(pos.x() - playhead_x) <= 12:
@@ -1429,8 +1453,10 @@ class SessionTimelineWidget(QWidget):
                         return True
         elif event.type() == QEvent.Type.MouseMove:
             if self._dragging_playhead:
+                assert isinstance(event, QMouseEvent)
                 pos = event.position().toPoint()
                 if obj != self._tracks_container:
+                    assert isinstance(obj, QWidget)
                     pos = obj.mapTo(self._tracks_container, pos)
                 ts = self._ruler.x_to_time(pos.x())
                 ts = max(self._time_start, min(self._time_end, ts))
@@ -1438,11 +1464,13 @@ class SessionTimelineWidget(QWidget):
                 self._on_playhead_moved(ts)
                 return True
         elif event.type() == QEvent.Type.MouseButtonRelease:
+            assert isinstance(event, QMouseEvent)
             if event.button() == Qt.MouseButton.LeftButton:
                 if self._dragging_playhead:
                     self._dragging_playhead = False
                     return True
-        return super().eventFilter(obj, event)
+        # PyQt6 6.12 stubs type eventFilter's object as typing.Self
+        return super().eventFilter(cast(Any, obj), event)
 
     def _apply_style(self) -> None:
         self.setStyleSheet(f"""
@@ -1672,10 +1700,13 @@ class SessionTimelineWidget(QWidget):
         target_x = self._playhead.time_to_x(
             self._screenshot_events[nearest_idx]["timestamp"]
         )
-        viewport_w = self._scroll.viewport().width()
+        viewport = self._scroll.viewport()
+        scroll_bar = self._scroll.horizontalScrollBar()
+        assert viewport is not None and scroll_bar is not None
+        viewport_w = viewport.width()
         # Centre the thumbnail in the viewport
         scroll_to = max(0, int(target_x - viewport_w / 2))
-        self._scroll.horizontalScrollBar().setValue(scroll_to)
+        scroll_bar.setValue(scroll_to)
 
     # ── Zoom ─────────────────────────────────────────────────────────────
 
@@ -1730,6 +1761,7 @@ class SessionTimelineWidget(QWidget):
     # noinspection PyPep8Naming
     def wheelEvent(self, event: QWheelEvent | None) -> None:
         """Ctrl+scroll zooms the timeline; plain scroll scrolls horizontally."""
+        assert event is not None
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             delta = event.angleDelta().y()
             if delta > 0:
@@ -1742,6 +1774,7 @@ class SessionTimelineWidget(QWidget):
             # Forward horizontal scroll
             if event.angleDelta().y() != 0:
                 sb = self._scroll.horizontalScrollBar()
+                assert sb is not None
                 sb.setValue(sb.value() - event.angleDelta().y())
                 event.accept()
             else:

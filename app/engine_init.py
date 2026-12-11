@@ -39,11 +39,10 @@ def build_ocr_engine(profile: dict, config: dict):
         ocr_engine = RemotePaddleOCREngine(
             config=config.get("ocr_config", {}), status_callback=report
         )
+        if config.get("warmup_ocr", True):
+            ocr_engine.warmup()
     else:
         ocr_engine = NoOCREngine()
-
-    if config.get("warmup_ocr", True) and hasattr(ocr_engine, "warmup"):
-        ocr_engine.warmup()
     return ocr_engine
 
 

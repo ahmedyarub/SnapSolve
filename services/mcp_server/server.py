@@ -149,7 +149,7 @@ def search_sessions(query: str, limit: int = 10) -> str:
     matches = []
 
     for s in sessions:
-        s_id = s.get("id")
+        s_id = s["id"]  # every summary from store.list_sessions() has an id
         session_data = store.read_session(s_id)
         if not session_data:
             continue

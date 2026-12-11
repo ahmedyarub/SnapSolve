@@ -1,6 +1,6 @@
 """Mixins for frameless window interaction — drag-to-move, resize handles, and drag handle bar."""
 
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 
 from PyQt6.QtCore import QPoint, QRect, QSize, Qt
 from PyQt6.QtGui import QCursor, QMouseEvent
@@ -73,7 +73,11 @@ class _DragHandleBar(QWidget):
     """
 
     def __init__(self, parent_window: QWidget):
-        super().__init__(parent_window)
+        # PyQt6 6.12's stub types QWidget.__init__'s parent as typing.Self;
+        # Qt accepts any QWidget as the parent.
+        super().__init__(cast(Any, parent_window))
+        # Every window that hosts the bar drags with DraggableWidgetMixin.
+        assert isinstance(parent_window, DraggableWidgetMixin)
         self._parent_window = parent_window
         self._drag_pos: QPoint | None = None
         self.setFixedHeight(36)
@@ -105,6 +109,7 @@ class _DragHandleBar(QWidget):
 
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None):
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag_pos = event.globalPosition().toPoint()
             event.accept()  # Prevent propagation to parent's DraggableWidgetMixin

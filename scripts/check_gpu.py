@@ -36,9 +36,13 @@ def _nvidia_smi() -> str:
 
 def _check_paddle():
     import paddle
+    import paddle.version
 
     ok = paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0
-    detail = f"paddle {paddle.__version__}, CUDA {paddle.version.cuda()}, cuDNN {paddle.version.cudnn()}"
+    detail = (
+        f"paddle {paddle.version.full_version}, CUDA {paddle.version.cuda()}, "
+        f"cuDNN {paddle.version.cudnn()}"
+    )
     if ok:
         x = paddle.to_tensor([1.0, 2.0], place=paddle.CUDAPlace(0))
         ok = abs(float((x * 2).sum()) - 6.0) < 1e-6

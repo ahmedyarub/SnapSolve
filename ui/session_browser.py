@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
+from typing import Any, cast
 
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import (
@@ -71,7 +72,8 @@ class _CollapsiblePane(QWidget):
         content_widget: QWidget,
         parent: QWidget | None = None,
     ) -> None:
-        super().__init__(parent)
+        # PyQt6 6.12 stubs type parent as typing.Self
+        super().__init__(cast(Any, parent))
         self._content_widget = content_widget
         self._collapsed = False
         self._title = title
@@ -345,7 +347,9 @@ class SessionBrowserDialog(QDialog):
         self.response_view = QWebEngineView()
         self._response_page = PopupWebPage(self.response_view)
         self.response_view.setPage(self._response_page)
-        self.response_view.settings().setAttribute(
+        response_settings = self.response_view.settings()
+        assert response_settings is not None
+        response_settings.setAttribute(
             QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
         )
         self._response_page.setBackgroundColor(QColor(30, 30, 30))
@@ -470,6 +474,7 @@ class SessionBrowserDialog(QDialog):
             ("tag", "Search Tags"),
         ]:
             action = menu.addAction(display)
+            assert action is not None
             action.setCheckable(True)
             action.setChecked(self.search_types.get(key, True))
             action.triggered.connect(
@@ -798,6 +803,7 @@ class SessionBrowserDialog(QDialog):
 
             for i in range(self.tree.topLevelItemCount()):
                 item = self.tree.topLevelItem(i)
+                assert item is not None
                 if item.data(0, Qt.ItemDataRole.UserRole) == session_id:
                     self.tree.setCurrentItem(item)
 
@@ -1088,6 +1094,7 @@ class SessionBrowserDialog(QDialog):
             fmt.setForeground(QColor("#282c34"))
 
             doc = self.prompt_view.document()
+            assert doc is not None
 
             regex = QRegularExpression(
                 search_term, QRegularExpression.PatternOption.CaseInsensitiveOption
@@ -1134,19 +1141,23 @@ class SessionBrowserDialog(QDialog):
                 self.response_view.findText("")
 
         if self._response_loaded:
-            self.response_view.page().runJavaScript(js_code, _highlight_after_render)
+            page = self.response_view.page()
+            assert page is not None
+            page.runJavaScript(js_code, _highlight_after_render)
         else:
             self._pending_response_js.clear()
             self._pending_response_js.append((js_code, _highlight_after_render))
 
     def _on_response_loaded(self, _ok: bool):
         self._response_loaded = True
+        page = self.response_view.page()
+        assert page is not None
         for item in self._pending_response_js:
             if isinstance(item, tuple):
                 js_code, callback = item
-                self.response_view.page().runJavaScript(js_code, callback)
+                page.runJavaScript(js_code, callback)
             else:
-                self.response_view.page().runJavaScript(item)
+                page.runJavaScript(item)
         self._pending_response_js.clear()
 
     # ------------------------------------------------------------------ #
@@ -1256,9 +1267,12 @@ class SessionBrowserDialog(QDialog):
         # Check if multiple sessions are selected
         selected_session_ids = self._get_selected_session_ids()
         if len(selected_session_ids) > 1:
+            assert delete_action is not None
             delete_action.setText(f"🗑️  Delete {len(selected_session_ids)} Sessions")
 
-        action = menu.exec(self.tree.viewport().mapToGlobal(position))
+        viewport = self.tree.viewport()
+        assert viewport is not None
+        action = menu.exec(viewport.mapToGlobal(position))
 
         if action == rename_action:
             self._handle_rename(session_id)
@@ -1405,7 +1419,9 @@ class SessionBrowserDialog(QDialog):
         # Expand all when filtering
         if text.strip():
             for i in range(self.tree.topLevelItemCount()):
-                self.tree.topLevelItem(i).setExpanded(True)
+                item = self.tree.topLevelItem(i)
+                assert item is not None
+                item.setExpanded(True)
         self._update_search_navigation()
 
     # ------------------------------------------------------------------ #

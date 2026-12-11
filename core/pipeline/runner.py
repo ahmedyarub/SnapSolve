@@ -73,6 +73,7 @@ def build_pipeline(
             text=text,
             status_callback=status_callback,
             image_paths=image_paths,
+            llm=llm,
         ),
         # 2. Prompt building
         PromptBuilderProcessor(prompt_text=prompt_text),

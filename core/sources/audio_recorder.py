@@ -30,7 +30,7 @@ def find_audio_device_index(device_name: str | None) -> int | None:
     try:
         for i in range(p.get_device_count()):
             info = p.get_device_info_by_index(i)
-            if info["name"] == device_name and info["maxInputChannels"] > 0:
+            if info["name"] == device_name and int(info["maxInputChannels"]) > 0:
                 return i
     finally:
         p.terminate()
@@ -97,6 +97,13 @@ def update_volume(data: bytes, volume_state: dict):
         ui_signals.update_volume.emit(scaled_vol)
 
 
+def _open_stream(source: sr.Microphone) -> sr.Microphone.MicrophoneStream:
+    """The stream ``Microphone.__enter__`` opened (the attribute is None before)."""
+    if source.stream is None:
+        raise RuntimeError("the microphone stream is not open")
+    return source.stream
+
+
 def _get_enhancer(config: dict, sample_rate: int):
     """Create an AudioEnhancer if enhancement is enabled, else ``None``."""
     if config.get("enable_audio_enhancement", False):
@@ -131,7 +138,7 @@ def record_mic_simple(
         with sr.Microphone(device_index=device_index) as source:
             sample_rate = source.SAMPLE_RATE
             sample_width = source.SAMPLE_WIDTH
-            stream = source.stream
+            stream = _open_stream(source)
             logger.info(f"Microphone {device_name} opened for simple recording.")
 
             enhancer = _get_enhancer(config, sample_rate)
@@ -234,7 +241,7 @@ def stream_mic_to_whisperlive(
             wav_file.setsampwidth(2)
     try:
         with sr.Microphone(device_index=device_index) as source:
-            stream = source.stream
+            stream = _open_stream(source)
             source_sample_rate = source.SAMPLE_RATE
             target_sample_rate = 16000
             logger.info(

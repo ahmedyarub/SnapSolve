@@ -22,10 +22,11 @@ logger = logging.getLogger(__name__)
 class SubtitleLabel(QLabel):
     def __init__(self, text):
         super().__init__(text)
-        self.creation_time = 0
+        self.creation_time: float = 0
 
     # noinspection PyPep8Naming
     def mouseDoubleClickEvent(self, event: QMouseEvent | None):
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             text = self.text()
             if "text_submit" in app_callbacks:
@@ -57,9 +58,9 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
             "background-color: rgba(0, 0, 0, 1); border: 1px solid rgba(255, 0, 0, 0.3);"
         )
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(5)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(5)
 
         # Store subtitle labels with their creation time
         self.subtitle_labels = []
@@ -79,13 +80,15 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
 
     def update_position(self):
         """Position widget at bottom center of screen."""
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         w = int(screen.width() * 0.6)
         self.setFixedWidth(w)
 
         # Calculate correct height manually to avoid layout caching delays
         # This prevents the widget from "jumping" when new text is added
-        margins = self.layout.contentsMargins()
+        margins = self.main_layout.contentsMargins()
         h = margins.top() + margins.bottom()
         label_w = w - margins.left() - margins.right()
 
@@ -97,7 +100,7 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
 
         # Add spacing between labels
         if self.subtitle_labels:
-            h += self.layout.spacing() * (len(self.subtitle_labels) - 1)
+            h += self.main_layout.spacing() * (len(self.subtitle_labels) - 1)
 
         # Ensure a minimum height if empty
         if h == 0:
@@ -148,16 +151,16 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
         self.subtitle_labels.append(label)
 
         # Add to layout
-        self.layout.addWidget(label)
+        self.main_layout.addWidget(label)
 
         # Remove oldest if we have too many
         if len(self.subtitle_labels) > self.max_subtitles:
             oldest = self.subtitle_labels.pop(0)
-            self.layout.removeWidget(oldest)
+            self.main_layout.removeWidget(oldest)
             oldest.deleteLater()
 
         # Force layout update before adjusting size
-        self.layout.activate()
+        self.main_layout.activate()
 
         # Update widget size and position
         self.update_position()
@@ -206,7 +209,7 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
             logger.debug("Updated the last subtitle")
 
         # Force layout update and position adjustment
-        self.layout.activate()
+        self.main_layout.activate()
         self.update_position()
 
         # Ensure widget is visible
@@ -219,7 +222,7 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
     def clear_subtitles(self):
         """Clear all subtitles."""
         for label in self.subtitle_labels:
-            self.layout.removeWidget(label)
+            self.main_layout.removeWidget(label)
             label.deleteLater()
         self.subtitle_labels.clear()
         self.hide()
@@ -276,6 +279,6 @@ class SubtitleWidget(DraggableWidgetMixin, QWidget):
                 oldest_age > (self.fade_duration / 1000) * 2
             ):  # Remove after 2x fade duration
                 oldest = self.subtitle_labels.pop(0)
-                self.layout.removeWidget(oldest)
+                self.main_layout.removeWidget(oldest)
                 oldest.deleteLater()
                 self.update_position()

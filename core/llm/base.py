@@ -1,9 +1,13 @@
 import abc
 import logging
 import threading
+from typing import TYPE_CHECKING, Any
 
 from core.llm.errors import LLMError, is_error_text
 from core.sinks.base import Sink
+
+if TYPE_CHECKING:
+    from core.privacy import Redactor
 
 # Chat history sent with each request. Older turns are dropped first.
 DEFAULT_HISTORY_MAX_TURNS = 10
@@ -25,7 +29,7 @@ def is_local_url(url: str) -> bool:
 class LLMEngine(abc.ABC):
     # Set by app.engine_init.create_llm_engine when personal data must be
     # redacted for this engine (core/privacy.py).
-    redactor = None
+    redactor: "Redactor | None" = None
 
     def __init__(self, model: str, session_manager=None):
         self.session_manager = session_manager
@@ -66,7 +70,7 @@ class LLMEngine(abc.ABC):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -79,7 +83,7 @@ class LLMEngine(abc.ABC):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -193,7 +197,7 @@ class LLMEngine(abc.ABC):
         turns.reverse()
         return turns
 
-    def history_messages(self, enable_chat_sessions: bool) -> list[dict[str, str]]:
+    def history_messages(self, enable_chat_sessions: bool) -> list[dict[str, Any]]:
         """The history as chat messages (``role``: ``user`` / ``assistant``)."""
         messages = []
         for user, assistant in self.history_turns(enable_chat_sessions):

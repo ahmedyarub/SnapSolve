@@ -65,7 +65,7 @@ def apply_profile_engines(ctx: AppContext, profile: dict, prompts: list[dict]) -
         ScreenshotSource.read_ui_text = bool(ctx.config.get("read_screen_text", False))
 
         source = get_active_source_instance()
-        if hasattr(source, "ocr_engine"):
+        if isinstance(source, ScreenshotSource):
             source.ocr_engine = ocr_engine
 
 

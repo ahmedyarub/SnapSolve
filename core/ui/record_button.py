@@ -1,16 +1,18 @@
 """RecordButton — push-to-talk / toggle record button with long-press support."""
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import QPushButton
+
+from core.ui.signals import pyqt_signal
 
 
 class RecordButton(QPushButton):
     # Signals for different actions
-    start_recording = pyqtSignal(
+    start_recording = pyqt_signal(
         object
     )  # Pass enable_transcription flag (can be None or bool)
-    stop_recording = pyqtSignal(
+    stop_recording = pyqt_signal(
         bool
     )  # Pass boolean flag indicating if it was a long press
 
@@ -26,6 +28,7 @@ class RecordButton(QPushButton):
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None):
         super().mousePressEvent(event)
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             self.is_long_press = False
             self.press_timer.start(500)  # 500ms for long press
@@ -33,6 +36,7 @@ class RecordButton(QPushButton):
     # noinspection PyPep8Naming
     def mouseReleaseEvent(self, event: QMouseEvent | None):
         super().mouseReleaseEvent(event)
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             self.press_timer.stop()
             if self.is_long_press:

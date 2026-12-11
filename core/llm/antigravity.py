@@ -3,6 +3,8 @@ import json
 import logging
 import mimetypes
 import threading
+from collections.abc import Iterator
+from typing import cast
 
 import requests
 
@@ -105,12 +107,14 @@ class AntigravityEngine(LLMEngine):
         except requests.ConnectionError:
             return f"Error: Cannot connect to Antigravity service at {self.service_url}. Is the service running?"
         except requests.HTTPError as e:
+            assert e.response is not None  # raise_for_status always sets it
             return f"Error: Antigravity service returned {e.response.status_code}"
         except Exception as e:
             return f"Error: {e!s}"
 
         result_chunks = []
-        for line in resp.iter_lines(decode_unicode=True):
+        # decode_unicode=True yields str here: the SSE response names its charset.
+        for line in cast(Iterator[str], resp.iter_lines(decode_unicode=True)):
             if cancel_event and cancel_event.is_set():
                 resp.close()
                 return "Cancelled"
@@ -145,7 +149,7 @@ class AntigravityEngine(LLMEngine):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -181,7 +185,7 @@ class AntigravityEngine(LLMEngine):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:

@@ -195,7 +195,7 @@ class TestSourceProcessor(unittest.TestCase):
         source.name = "text"
         proc = SourceProcessor(source=source, coords=None)
         result = proc.process(_make_frame())
-        self.assertIsInstance(result, SourceFrame)
+        assert isinstance(result, SourceFrame)
         self.assertEqual(result.extracted_text, "extracted text")
         self.assertEqual(result.source_name, "text")
 
@@ -204,7 +204,7 @@ class TestSourceProcessor(unittest.TestCase):
         mock_retrieve.side_effect = RuntimeError("OCR failed")
         proc = SourceProcessor(source=MagicMock(), coords=None)
         result = proc.process(_make_frame())
-        self.assertIsInstance(result, ErrorFrame)
+        assert isinstance(result, ErrorFrame)
         self.assertIn("OCR failed", result.error)
 
 
@@ -219,7 +219,7 @@ class TestPromptBuilderProcessor(unittest.TestCase):
         proc = PromptBuilderProcessor(prompt_text="Analyze")
         src_frame = _make_source_frame(extracted_text="Hello world")
         result = proc.process(src_frame)
-        self.assertIsInstance(result, PromptFrame)
+        assert isinstance(result, PromptFrame)
         self.assertEqual(result.prompt, "Analyze: Hello world")
 
     @patch("core.output.set_last_user_prompt")
@@ -227,7 +227,7 @@ class TestPromptBuilderProcessor(unittest.TestCase):
         proc = PromptBuilderProcessor(prompt_text="Just a question")
         src_frame = _make_source_frame(extracted_text=None)
         result = proc.process(src_frame)
-        self.assertIsInstance(result, PromptFrame)
+        assert isinstance(result, PromptFrame)
         self.assertEqual(result.prompt, "Just a question")
 
 
@@ -242,7 +242,7 @@ class TestLLMProcessor(unittest.TestCase):
         mock_exec.return_value = "LLM answer"
         proc = LLMProcessor(llm=MagicMock())
         result = proc.process(_make_prompt_frame())
-        self.assertIsInstance(result, LLMResponseFrame)
+        assert isinstance(result, LLMResponseFrame)
         self.assertEqual(result.result, "LLM answer")
 
     @patch("core.pipeline.pipeline._execute_llm_without_fallback")
@@ -250,7 +250,7 @@ class TestLLMProcessor(unittest.TestCase):
         mock_exec.side_effect = RuntimeError("API error")
         proc = LLMProcessor(llm=MagicMock())
         result = proc.process(_make_prompt_frame())
-        self.assertIsInstance(result, ErrorFrame)
+        assert isinstance(result, ErrorFrame)
         self.assertIn("API error", result.error)
 
 
@@ -331,8 +331,8 @@ class TestPipeline(unittest.TestCase):
         evt.set()
 
         class CancelProcessor(Processor):
-            def process(self, f):
-                return CancelledFrame(cancel_event=f.cancel_event)
+            def process(self, frame):
+                return CancelledFrame(cancel_event=frame.cancel_event)
 
         counter = _CountingProcessor()
         p = Pipeline([CancelProcessor(), counter])

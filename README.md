@@ -463,7 +463,8 @@ The API is also available to scripts: send the key in the `Authorization` header
 
 ## Development
 
-* `pwsh -File scripts/verify.ps1` runs Ruff, the unit tests, Qodana and SonarQube (see `AGENTS.md`).
+* `pwsh -File scripts/verify.ps1` runs Ruff, basedpyright, the unit tests, Qodana and SonarQube (see `AGENTS.md`).
+* `tests/e2e/tests.py` launches the app and clicks through it (see `tests/e2e/README.md`).
 * CI (`.github/workflows/ci.yml`) runs Ruff and the unit tests on Windows for every push.
 
 ## License

@@ -1,6 +1,7 @@
 """UIManager — central orchestrator that creates, wires, and manages all overlay widgets."""
 
 import logging
+from typing import Any, cast
 
 from PyQt6.QtCore import QEvent, QObject
 from PyQt6.QtWidgets import QApplication
@@ -53,13 +54,16 @@ class UIManager(QObject):
         self.url_input = UrlInputWidget()
         self.correction_panel = CorrectionPanelWidget()
 
-        # Install event filters so capture-hiding is applied on every show
-        self.popup.installEventFilter(self)
-        self.panel.installEventFilter(self)
-        self.text_input.installEventFilter(self)
-        self.subtitle.installEventFilter(self)
-        self.url_input.installEventFilter(self)
-        self.correction_panel.installEventFilter(self)
+        # Install event filters so capture-hiding is applied on every show.
+        # PyQt6 6.12's stub types installEventFilter's argument as typing.Self;
+        # Qt accepts any QObject as the filter.
+        event_filter = cast(Any, self)
+        self.popup.installEventFilter(event_filter)
+        self.panel.installEventFilter(event_filter)
+        self.text_input.installEventFilter(event_filter)
+        self.subtitle.installEventFilter(event_filter)
+        self.url_input.installEventFilter(event_filter)
+        self.correction_panel.installEventFilter(event_filter)
 
         # Connect signals
         ui_signals.toggle_panel.connect(self._on_toggle_panel)
@@ -93,6 +97,7 @@ class UIManager(QObject):
         ui_signals.ocr_text_to_input.connect(self._on_ocr_text_to_input)
 
     def _on_update_chat_sessions_btn(self, enabled: bool):
+        assert self.panel is not None
         self.panel.chat_sessions_enabled = enabled
         if enabled:
             self.panel.btn_chat_sessions.setText("💬 Chat Sessions: ON")
@@ -101,6 +106,7 @@ class UIManager(QObject):
         self.panel.apply_opacity(self._global_opacity)
 
     def _on_update_periodic_screenshots_btn(self, enabled: bool):
+        assert self.panel is not None
         self.panel.periodic_screenshots_enabled = enabled
         if enabled:
             self.panel.btn_periodic_screenshots.setText("📷 Screenshots: ON")
@@ -109,6 +115,7 @@ class UIManager(QObject):
         self.panel.apply_opacity(self._global_opacity)
 
     def _on_open_url(self, url: str):
+        assert self.popup is not None
         self.popup.apply_opacity(self._global_opacity)
         self.popup.load_url(url)
 
@@ -136,6 +143,7 @@ class UIManager(QObject):
             app_callbacks["open_context_manager"]()
 
     def _on_show_url_input(self):
+        assert self.url_input is not None
         self.url_input.update_position()
         self.url_input.apply_opacity(self._global_opacity)
         self.url_input.show()
@@ -159,9 +167,10 @@ class UIManager(QObject):
     # a filter receives any watched object, so the override keeps QObject | None.
     # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None):
+        assert event is not None
         if event.type() == QEvent.Type.Show and self._hide_from_capture:
             apply_display_affinity(obj, exclude=True)
-        return super().eventFilter(obj, event)
+        return super().eventFilter(cast(Any, obj), event)
 
     def set_hide_from_capture(self, hide: bool):
         """Enable or disable capture-hiding on all managed overlay widgets."""
@@ -180,6 +189,7 @@ class UIManager(QObject):
 
     def _on_set_source(self, source_name, opacity):
         assert self.panel is not None
+        assert self.text_input is not None
         self._global_opacity = opacity
 
         # Apply opacity to the panel and all its children
@@ -219,6 +229,8 @@ class UIManager(QObject):
         save_config(cfg)
 
     def _on_set_processing_state(self, is_processing):
+        assert self.panel is not None
+        assert self.text_input is not None
         self.panel.set_processing_state(is_processing)
         self.text_input.set_processing_state(is_processing)
 

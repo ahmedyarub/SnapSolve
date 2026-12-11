@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 import speech_recognition as sr
 
@@ -82,8 +83,10 @@ class TranscriptionProcessor:
         self.session_manager = session_manager
 
         # WhisperLive clients
-        self.client_mic: WhisperLiveTranscriptionClient | None = None
-        self.client_loopback: WhisperLiveTranscriptionClient | None = None
+        # whisper_live TranscriptionClients (the optional submodule, which not
+        # every analyser can resolve, so typed loosely).
+        self.client_mic: Any = None
+        self.client_loopback: Any = None
 
         # Transcription state
         self._last_transcription_text: str = ""

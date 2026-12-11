@@ -61,7 +61,9 @@ def _is_terminal(frame: Frame) -> bool:
 class SourceProcessor(Processor):
     """Extracts text or image data from a :class:`Source`.
 
-    Wraps the existing ``_retrieve_data_from_source`` logic.
+    Wraps the existing ``_retrieve_data_from_source`` logic. When the source
+    has no text, an image is taken instead if ``llm`` (the main model) can
+    read images.
     """
 
     def __init__(
@@ -71,8 +73,10 @@ class SourceProcessor(Processor):
         text: str | None = None,
         status_callback=None,
         image_paths: list[str] | None = None,
+        llm: LLMEngine | None = None,
     ):
         self.source = source
+        self.llm = llm
         self.coords = coords
         self.text = text
         self.status_callback = status_callback
@@ -95,6 +99,7 @@ class SourceProcessor(Processor):
                 self.text,
                 self.status_callback,
                 frame.cancel_event,
+                self.llm,
             )
         except Exception as exc:
             return ErrorFrame(
@@ -414,7 +419,7 @@ class SinkProcessor(Processor):
         self.sink = sink
 
     def process(self, frame: Frame) -> Frame:
-        if not _is_terminal(frame) and self.sink and hasattr(self.sink, "finish"):
+        if not _is_terminal(frame) and self.sink:
             self.sink.finish()
         return frame
 

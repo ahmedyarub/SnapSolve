@@ -22,10 +22,10 @@ class CoordinateSelector(QWidget):
         self.setCursor(QCursor(Qt.CursorShape.CrossCursor))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-        self.start_x = None
-        self.start_y = None
-        self.end_x = None
-        self.end_y = None
+        self.start_x: int | None = None
+        self.start_y: int | None = None
+        self.end_x: int | None = None
+        self.end_y: int | None = None
         self.is_drawing = False
         self.coordinates = None
         self.first_point_locked = False
@@ -33,6 +33,7 @@ class CoordinateSelector(QWidget):
 
     # noinspection PyPep8Naming
     def mousePressEvent(self, event: QMouseEvent | None):
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             if self.first_point_locked:
                 self.end_x = int(event.position().x())
@@ -64,11 +65,14 @@ class CoordinateSelector(QWidget):
 
     # noinspection PyPep8Naming
     def mouseReleaseEvent(self, event: QMouseEvent | None):
+        assert event is not None
         if event.button() == Qt.MouseButton.LeftButton:
             if self.is_drawing:
                 self.end_x = int(event.position().x())
                 self.end_y = int(event.position().y())
                 self.is_drawing = False
+                # The press that started the drawing set the start point.
+                assert self.start_x is not None and self.start_y is not None
 
                 x1 = min(self.start_x, self.end_x)
                 y1 = min(self.start_y, self.end_y)
@@ -76,11 +80,7 @@ class CoordinateSelector(QWidget):
                 y2 = max(self.start_y, self.end_y)
 
                 if x2 - x1 > 10 and y2 - y1 > 10:
-                    ratio = (
-                        self.window().windowHandle().screen().devicePixelRatio()
-                        if self.window().windowHandle()
-                        else QApplication.primaryScreen().devicePixelRatio()
-                    )
+                    ratio = self._device_pixel_ratio()
                     self.coordinates = [
                         int(x1 * ratio),
                         int(y1 * ratio),
@@ -96,22 +96,22 @@ class CoordinateSelector(QWidget):
 
     # noinspection PyPep8Naming
     def keyPressEvent(self, event: QKeyEvent | None):
+        assert event is not None
         if event.key() == Qt.Key.Key_Escape:
             self.coordinates = None
             self.finish()
 
     def finish_selection(self):
+        # Called only after the first point was locked, so all four are set.
+        assert self.start_x is not None and self.start_y is not None
+        assert self.end_x is not None and self.end_y is not None
         x1 = min(self.start_x, self.end_x)
         y1 = min(self.start_y, self.end_y)
         x2 = max(self.start_x, self.end_x)
         y2 = max(self.start_y, self.end_y)
 
         if x2 - x1 > 10 and y2 - y1 > 10:
-            ratio = (
-                self.window().windowHandle().screen().devicePixelRatio()
-                if self.window().windowHandle()
-                else QApplication.primaryScreen().devicePixelRatio()
-            )
+            ratio = self._device_pixel_ratio()
             self.coordinates = [
                 int(x1 * ratio),
                 int(y1 * ratio),
@@ -119,6 +119,12 @@ class CoordinateSelector(QWidget):
                 int(y2 * ratio),
             ]
             self.finish()
+
+    def _device_pixel_ratio(self) -> float:
+        handle = self.window().windowHandle()
+        screen = handle.screen() if handle else QApplication.primaryScreen()
+        assert screen is not None
+        return screen.devicePixelRatio()
 
     def finish(self):
         if self.callback:
@@ -143,6 +149,8 @@ class CoordinateSelector(QWidget):
             pen.setWidth(3)
             painter.setPen(pen)
 
+            # The y coordinates are always set together with the x ones.
+            assert self.start_y is not None and self.end_y is not None
             x1 = int(min(self.start_x, self.end_x))
             y1 = int(min(self.start_y, self.end_y))
             width = abs(self.end_x - self.start_x)
@@ -180,7 +188,9 @@ def _get_coordinates_impl(callback=None):
 
         selector = CoordinateSelector(callback=on_close)
         _active_selector = selector
-        screen_rect = app.primaryScreen().virtualGeometry()
+        primary_screen = app.primaryScreen()
+        assert primary_screen is not None
+        screen_rect = primary_screen.virtualGeometry()
         selector.setGeometry(screen_rect)
         selector.showFullScreen()
         selector.raise_()
@@ -193,7 +203,9 @@ def _get_coordinates_impl(callback=None):
 
         loop = QEventLoop()
         selector = CoordinateSelector(loop=loop)
-        screen_rect = app.primaryScreen().virtualGeometry()
+        primary_screen = app.primaryScreen()
+        assert primary_screen is not None
+        screen_rect = primary_screen.virtualGeometry()
         selector.setGeometry(screen_rect)
         selector.showFullScreen()
         selector.raise_()

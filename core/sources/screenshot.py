@@ -18,9 +18,9 @@ class ScreenshotSource(ImageSource):
     # read_screen_text setting by app.profiles.apply_profile_engines.
     read_ui_text = False
 
-    def __init__(self, ocr_engine: OCREngine = None):
+    def __init__(self, ocr_engine: OCREngine | None = None):
         self.ocr_engine = ocr_engine
-        self.temp_files = []
+        self.temp_files: list[str] = []
 
     def _capture(self, coords, cancel_event: threading.Event | None = None) -> str:
         if cancel_event and cancel_event.is_set():

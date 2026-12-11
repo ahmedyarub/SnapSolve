@@ -17,6 +17,7 @@ service is down (Ollama, Antigravity) are reported as SKIP, not FAIL.
 
 import argparse
 import concurrent.futures
+import io
 import os
 import sys
 import threading
@@ -124,6 +125,7 @@ def _print_table(results: list[Result]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    assert __doc__ is not None  # the module docstring above
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--engine", action="append", help="only this engine (repeat)")
     parser.add_argument("--model", action="append", help="only this model id (repeat)")
@@ -134,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if hasattr(sys.stdout, "reconfigure"):
+    if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     config = load_config()
     import litellm

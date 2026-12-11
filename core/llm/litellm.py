@@ -1,6 +1,7 @@
 import base64
 import mimetypes
 import threading
+from typing import cast
 
 from core.sinks.base import Sink
 
@@ -81,19 +82,25 @@ class LiteLLMEngine(LLMEngine):
     def _execute_stream(
         self,
         messages: list,
-        sink: Sink,
+        sink: Sink | None,
         is_main: bool,
         cancel_event: threading.Event | None = None,
     ) -> str:
         try:
             import litellm
+            from litellm import CustomStreamWrapper
 
-            response = litellm.completion(
-                model=self.model,
-                messages=messages,
-                stream=True,
-                api_key=self._api_key(),
-                timeout=float(self.config.get("llm_request_timeout", 600)),
+            # stream=True returns a CustomStreamWrapper; litellm's @client
+            # decorator types completion() as maybe returning a coroutine too.
+            response = cast(
+                CustomStreamWrapper,
+                litellm.completion(
+                    model=self.model,
+                    messages=messages,
+                    stream=True,
+                    api_key=self._api_key(),
+                    timeout=float(self.config.get("llm_request_timeout", 600)),
+                ),
             )
 
             ans_chunks = []
@@ -136,7 +143,7 @@ class LiteLLMEngine(LLMEngine):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -162,7 +169,7 @@ class LiteLLMEngine(LLMEngine):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:

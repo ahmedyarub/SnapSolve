@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import threading
+from typing import Any, cast
 
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtWidgets import (
@@ -34,20 +35,22 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
             "background-color: rgba(30, 30, 30, 204); border: 2px solid #555; border-radius: 8px;"
         )
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(10, 4, 10, 10)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(10, 4, 10, 10)
 
         # Drag Handle Bar
         self.drag_handle = _DragHandleBar(self)
-        self.layout.addWidget(self.drag_handle)
+        self.main_layout.addWidget(self.drag_handle)
 
         self.text_edit = QTextEdit()
         self.text_edit.setStyleSheet(
             "background-color: rgba(45, 45, 45, 180); color: white; border: none; font-size: 16px; padding: 5px;"
         )
-        # Handle Enter key to submit, Shift+Enter for new line, Up/Down for history
-        self.text_edit.installEventFilter(self)
-        self.layout.addWidget(self.text_edit)
+        # Handle Enter key to submit, Shift+Enter for new line, Up/Down for history.
+        # PyQt6 6.12's stub types installEventFilter's argument as typing.Self;
+        # Qt accepts any QObject as the filter.
+        self.text_edit.installEventFilter(cast(Any, self))
+        self.main_layout.addWidget(self.text_edit)
 
         self.is_processing = False
 
@@ -187,6 +190,7 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
     # a filter receives any watched object, so the override keeps QObject | None.
     # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None):
+        assert event is not None
         if obj is self.text_edit and event.type() == event.Type.KeyPress:
             if self._is_return_key_event(event):
                 if self._is_shift_modifier_pressed(event):
@@ -201,10 +205,12 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
             if self._is_down_key(event) and not self._is_shift_modifier_pressed(event):
                 if self._navigate_history(1):
                     return True
-        return super().eventFilter(obj, event)
+        return super().eventFilter(cast(Any, obj), event)
 
     def update_position(self):
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         w = int(screen.width() * 0.6)
         h = 100  # Fixed initial height
         x = (screen.width() - w) // 2

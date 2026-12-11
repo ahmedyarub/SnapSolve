@@ -36,7 +36,7 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
             "background-color: rgba(30, 30, 30, 204); border: 2px solid #555; border-radius: 10px;"
         )
 
-        self.layout = QVBoxLayout(self)
+        self.main_layout = QVBoxLayout(self)
 
         # Top Bar
         self.top_bar = QHBoxLayout()
@@ -48,18 +48,20 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
         self.close_btn.clicked.connect(self.hide)
         self.top_bar.addStretch()
         self.top_bar.addWidget(self.close_btn)
-        self.layout.addLayout(self.top_bar)
+        self.main_layout.addLayout(self.top_bar)
 
         # WebEngine View for Markdown/Math — uses custom page for IDE interception
         self.web_view = QWebEngineView()
         self._popup_page = PopupWebPage(self.web_view)
         self.web_view.setPage(self._popup_page)
-        self.web_view.settings().setAttribute(
+        web_settings = self.web_view.settings()
+        assert web_settings is not None
+        web_settings.setAttribute(
             QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
         )
         self._popup_page.setBackgroundColor(Qt.GlobalColor.transparent)
         self.web_view.setStyleSheet("background-color: transparent; border: none;")
-        self.layout.addWidget(self.web_view)
+        self.main_layout.addWidget(self.web_view)
 
         self.auto_close_timer = QTimer(self)
         self.auto_close_timer.timeout.connect(self.hide)
@@ -76,7 +78,7 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
     def _on_load_finished(self, _ok: bool):
         self._is_loaded = True
         for js in self._pending_js:
-            self.web_view.page().runJavaScript(js)
+            self._popup_page.runJavaScript(js)
         self._pending_js.clear()
 
     def apply_opacity(self, opacity: float):
@@ -106,12 +108,14 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
 
         # Update via JS evaluation (buffer if page is not yet loaded)
         if self._is_loaded:
-            self.web_view.page().runJavaScript(js_code)
+            self._popup_page.runJavaScript(js_code)
         else:
             self._pending_js.append(js_code)
 
         # Determine size and position
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         max_w, max_h = int(screen.width() * 0.5), int(screen.height() * 0.5)
 
         word_count = len(text.split())
@@ -141,7 +145,9 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
 
     def load_url(self, url: str):
         self._is_loaded = False
-        screen = QApplication.primaryScreen().size()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.size()
         w, h = int(screen.width() * 0.6), int(screen.height() * 0.6)
         x = (screen.width() - w) // 2
         y = (screen.height() - h) // 2
@@ -196,7 +202,7 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
                 logger.error(f"Failed to capture and save popup screenshot: {e}")
 
         # Scroll to top and get the actual scroll dimensions
-        self.web_view.page().runJavaScript(
+        self._popup_page.runJavaScript(
             "window.scrollTo(0, 0); ({ width: document.documentElement.scrollWidth, height: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) })",
             on_size_eval,
         )

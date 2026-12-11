@@ -22,5 +22,4 @@ class CompositeSink(Sink):
         if self.cancel_event.is_set():
             return
         for sink in self.sinks:
-            if hasattr(sink, "finish"):
-                sink.finish()
+            sink.finish()

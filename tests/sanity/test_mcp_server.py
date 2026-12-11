@@ -1,4 +1,5 @@
 import asyncio
+import io
 import os
 import sys
 
@@ -8,6 +9,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 
 async def main():
     # Session names may hold emoji; a cp1252 console cannot print them.
+    assert isinstance(sys.stdout, io.TextIOWrapper)  # a console or a pipe
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     print("=== SnapSolve MCP Server Sanity Test (over stdio) ===")
 
@@ -73,13 +75,13 @@ async def main():
                         print("-" * 40)
 
             # Test search_sessions
+            found_session_id = None
             if "search_sessions" in tool_names:
                 print("\n[4] Testing tool: search_sessions...")
                 result = await session.call_tool(
                     "search_sessions", {"query": "Brazil", "limit": 3}
                 )
 
-                found_session_id = None
                 for content in result.content:
                     if content.type == "text":
                         print("-" * 40)

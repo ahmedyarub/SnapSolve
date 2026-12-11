@@ -1,0 +1,20 @@
+{
+  "include": ["."],
+  "exclude": [
+    "services/whisperlive",
+    ".venv",
+    "**/__pycache__",
+    "sessions",
+    "build",
+    "dist"
+  ],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Windows",
+  "typeCheckingMode": "standard",
+  "executionEnvironments": [
+    { "root": "tests/e2e" },
+    { "root": ".", "extraPaths": ["services/whisperlive"] }
+  ]
+}

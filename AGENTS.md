@@ -67,10 +67,15 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
     (reads sessions through `core.sessions.store`), `whisperlive/` (git submodule; ignore it).
 6.  **`sessions/`**: Session data (`sessions/<id>/session.json`, images, screenshots,
     transcription, `embeddings.json`).
-7.  **`tests/`**: Unit tests (`tests/test_*.py`, run by `pytest` and CI). `e2e/` and `sanity/` are
-    manual developer scripts: never run them autonomously.
+7.  **`tests/`**: Unit tests (`tests/test_*.py`, run by `pytest` and CI). `e2e/tests.py` launches the
+    real app and drives it with the mouse and keyboard: run it after every major change and judge
+    its summary (see `tests/e2e/README.md`). `sanity/` holds manual developer scripts: never run
+    them autonomously.
 8.  **`scripts/`**:
-    *   `verify.ps1` / `verify.sh`: Ruff lint + format (`ruff.toml`), pytest (`pytest.ini`), Qodana
+    *   `verify.ps1` / `verify.sh`: Ruff lint + format (`ruff.toml`), basedpyright in "standard"
+        mode (`verify.ps1` only: `pyrightconfig.json` checks against the Windows `.venv`; the PyQt6
+        stubs need `pyqt_signal` from `core.ui.signals` and `cast(Any, parent)`, see the comments
+        there), pytest (`pytest.ini`), Qodana
         (`qodana.yaml`, interpreter built by `qodana_bootstrap.sh`), and SonarQube
         (`sonar-project.properties`, server started by `sonarqube_up.sh`, token from
         `SONAR_TOKEN`). The Android app is not linted by these scripts.

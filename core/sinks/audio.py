@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import tempfile
 import threading
 import wave  # Import wave module
 
@@ -104,8 +105,10 @@ class AudioSink(Sink):
 
     def _synthesize_audio_to_wav(self, text: str) -> str:
         """Synthesize audio to WAV file."""
-        wav_file = "temp_output.wav"
+        # In the temp folder: the working directory may be the repository.
+        wav_file = os.path.join(tempfile.gettempdir(), "snapsolve_tts.wav")
 
+        assert self.voice is not None  # _speak loads it first
         with wave.open(wav_file, "wb") as wav:
             self.voice.synthesize_wav(text, wav)
 

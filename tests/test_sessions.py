@@ -2,6 +2,7 @@
 
 import threading
 import time
+from typing import Any
 
 import numpy as np
 import pytest
@@ -14,6 +15,13 @@ def sessions_dir(tmp_path, monkeypatch):
     # SESSIONS_DIR is relative ("sessions"); run each test in an empty folder.
     monkeypatch.chdir(tmp_path)
     return tmp_path / "sessions"
+
+
+def _read(session_id: str) -> dict[str, Any]:
+    """The stored session, which the test has just written."""
+    data = store.read_session(session_id)
+    assert data is not None
+    return data
 
 
 def _hammer(target, threads=8, per_thread=25):
@@ -48,16 +56,16 @@ def test_concurrent_updates_keep_every_change():
             )
 
     _hammer(write)
-    data = store.read_session(sid)
+    data = _read(sid)
     assert len(data["history"]) == 4 * 25
     assert len(data["corrections"]) == 4 * 25
 
 
 def test_read_session_returns_private_copy():
     store.update_session("s2", lambda d: d.__setitem__("tags", ["a"]))
-    first = store.read_session("s2")
+    first = _read("s2")
     first["tags"].append("mutated")
-    assert store.read_session("s2")["tags"] == ["a"]
+    assert _read("s2")["tags"] == ["a"]
 
 
 def test_rename_and_tags_only_touch_existing_sessions():
@@ -66,7 +74,7 @@ def test_rename_and_tags_only_touch_existing_sessions():
     store.update_session("s3", lambda d: None)
     store.rename_session("s3", "Name")
     store.set_session_tags("s3", ["t1", "t2"])
-    data = store.read_session("s3")
+    data = _read("s3")
     assert (data["name"], data["tags"]) == ("Name", ["t1", "t2"])
 
 
@@ -87,7 +95,7 @@ def test_legacy_flat_file_is_migrated(sessions_dir):
     (sessions_dir / "old.json").write_text(
         '{"id": "old", "history": [{"prompt": "p"}]}'
     )
-    data = store.read_session("old")
+    data = _read("old")
     assert data["history"] == [{"prompt": "p"}]
     assert (sessions_dir / "old" / "session.json").exists()
     assert not (sessions_dir / "old.json").exists()
@@ -246,7 +254,8 @@ def test_session_manager_writers_do_not_clobber_each_other(monkeypatch, tmp_path
             manager.append_corrections([{"t": t, "i": i}])
 
     _hammer(write, threads=6, per_thread=10)
-    data = store.read_session(manager.current_session_id)
+    assert manager.current_session_id is not None
+    data = _read(manager.current_session_id)
     assert len(data["history"]) == 30
     assert len(data["corrections"]) == 30
     assert data["title"].startswith("question ")

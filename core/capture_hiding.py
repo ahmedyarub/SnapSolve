@@ -19,6 +19,9 @@ WDA_EXCLUDEFROMCAPTURE = 0x00000011
 NS_WINDOW_SHARING_NONE = 0
 NS_WINDOW_SHARING_READ_ONLY = 1
 
+# Set once the "not supported on Linux" message has been logged.
+_linux_warned = False
+
 
 def _apply_display_affinity_windows(widget, exclude: bool) -> bool:
     """Windows: use SetWindowDisplayAffinity to hide from capture.
@@ -43,8 +46,9 @@ def _apply_display_affinity_macos(widget, exclude: bool) -> bool:
     Requires the ``pyobjc-framework-Cocoa`` package.
     """
     try:
+        # Validates pyobjc is available (macOS-only, not in this environment).
         # noinspection PyUnresolvedReferences
-        from AppKit import NSApp  # noqa: F401 – validates pyobjc is available
+        from AppKit import NSApp  # noqa: F401  # pyright: ignore[reportMissingImports]
     except ImportError:
         logger.warning(
             "pyobjc-framework-Cocoa is not installed — capture-hiding "
@@ -61,7 +65,7 @@ def _apply_display_affinity_macos(widget, exclude: bool) -> bool:
         # noinspection PyUnresolvedReferences
         from ctypes import c_void_p
 
-        import objc
+        import objc  # pyright: ignore[reportMissingImports]  (macOS-only pyobjc)
 
         ns_view = objc.objc_object(c_void_p=c_void_p(int(widget.winId())))
         ns_window = ns_view.window()
@@ -84,12 +88,13 @@ def _apply_display_affinity_linux(widget, exclude: bool) -> bool:
     and return False so callers know the operation is unsupported.
     """
     _ = widget, exclude  # unused — intentional no-op
-    if not hasattr(_apply_display_affinity_linux, "_warned"):
+    global _linux_warned
+    if not _linux_warned:
         logger.info(
             "Capture-hiding is not supported on Linux. "
             "Neither X11 nor Wayland provide a universal API for this."
         )
-        _apply_display_affinity_linux._warned = True
+        _linux_warned = True
     return False
 
 

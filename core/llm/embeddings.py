@@ -72,6 +72,8 @@ class GeminiEmbeddingEngine(EmbeddingEngine):
                 contents=contents,
                 config=types.EmbedContentConfig(output_dimensionality=self.dimension),
             )
+            if response.embeddings is None:
+                raise ValueError("the response has no embeddings")
             embeddings = [emb.values for emb in response.embeddings]
         except Exception as e:
             raise EmbeddingError(f"Gemini embedding failed: {e}") from e

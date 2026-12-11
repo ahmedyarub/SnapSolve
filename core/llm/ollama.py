@@ -78,7 +78,7 @@ class OllamaEngine(LLMEngine):
     def _execute_request(
         self,
         payload: dict,
-        sink: Sink,
+        sink: Sink | None,
         is_main: bool,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -119,7 +119,7 @@ class OllamaEngine(LLMEngine):
         prompt: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:
@@ -142,7 +142,7 @@ class OllamaEngine(LLMEngine):
         image_path: str,
         status_callback=None,
         enable_chat_sessions=True,
-        sink: Sink = None,
+        sink: Sink | None = None,
         is_main: bool = True,
         cancel_event: threading.Event | None = None,
     ) -> str:

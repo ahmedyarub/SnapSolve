@@ -10,6 +10,7 @@ sessions/<id>/comparisons/ and its path printed. See core/model_compare.py.
 """
 
 import argparse
+import io
 import os
 import sys
 
@@ -20,6 +21,7 @@ from core import model_compare
 
 
 def main(argv: list[str] | None = None) -> int:
+    assert __doc__ is not None  # the module docstring above
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("session_id")
     parser.add_argument(
@@ -29,10 +31,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--limit", type=int, help="only the first N prompts")
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
+    if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    slots = args.model or list(model_compare.DEFAULT_SLOTS)
+    slots: list[str] = args.model or list(model_compare.DEFAULT_SLOTS)
     rows = model_compare.replay(
         args.session_id,
         slots,
