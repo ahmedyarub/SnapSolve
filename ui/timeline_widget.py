@@ -1407,7 +1407,9 @@ class SessionTimelineWidget(QWidget):
         self._placeholder.hide()
         root.addWidget(self._placeholder)
 
-    # noinspection PyPep8Naming
+    # PyQt6 6.12's stub types QObject.eventFilter's first argument as typing.Self;
+    # a filter receives any watched object, so the override keeps QObject | None.
+    # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None) -> bool:
         if event.type() == QEvent.Type.MouseButtonPress:
             if event.button() == Qt.MouseButton.LeftButton:

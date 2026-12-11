@@ -14,29 +14,29 @@
         "id": "quick",
         "name": "Quick and short answers",
         "llm_engine": "google-genai",
-        "model": "gemini-2.5-flash-lite",
+        "model": "gemini-3.5-flash-lite",
         "ocr_engine": "remote_paddle",
         "prompt_id": "quick",
         "enable_chat_sessions": false,
         "fallback_model": "None",
-        "correction_model": "gemini-2.5-flash-lite"
+        "correction_model": "gemini-3.5-flash-lite"
     },
     {
         "id": "programming",
         "name": "Detailed programming responses",
         "llm_engine": "google-genai",
         "model": "gemini-3.1-pro-preview",
-        "fallback_model": "gemini-3-flash-preview",
+        "fallback_model": "gemini-3.8-flash",
         "ocr_engine": "remote_paddle",
         "prompt_id": "detailed",
         "enable_chat_sessions": true,
-        "correction_model": "gemini-2.5-flash"
+        "correction_model": "gemini-3.5-flash-lite"
     },
     {
         "id": "read_only",
         "name": "Read-Only Analysis",
         "llm_engine": "antigravity",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.8-flash",
         "fallback_model": "None",
         "ocr_engine": "remote_paddle",
         "prompt_id": "ai_coding_tool_read_only",
@@ -45,9 +45,9 @@
     },
     {
         "id": "litellm_example",
-        "name": "Groq Llama 3 (LiteLLM)",
+        "name": "Groq GPT-OSS 20B (LiteLLM)",
         "llm_engine": "litellm",
-        "model": "groq/llama3-8b-8192",
+        "model": "groq/openai/gpt-oss-20b",
         "fallback_model": "None",
         "ocr_engine": "none",
         "prompt_id": "quick",

@@ -14,7 +14,7 @@ Prerequisites:
 Usage:
     python tests/sanity/test_antigravity.py
     python tests/sanity/test_antigravity.py --prompt "List files in this directory"
-    python tests/sanity/test_antigravity.py --model gemini-2.5-flash
+    python tests/sanity/test_antigravity.py --model gemini-3.8-flash
 """
 
 import argparse
@@ -128,7 +128,7 @@ def main():
         "--prompt", default="Say hello in exactly 5 words.", help="Prompt to send"
     )
     parser.add_argument(
-        "--model", default=None, help="Model ID to use (e.g. gemini-3.5-flash)"
+        "--model", default=None, help="Model ID to use (e.g. gemini-3.8-flash)"
     )
     args = parser.parse_args()
 

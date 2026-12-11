@@ -229,9 +229,8 @@ class ResizableWidgetMixin:
 
         # Update cursor shape when hovering near edges
         edge = self._detect_edge(event.pos())
-        cursor_shape = self._CURSOR_MAP.get(edge)
-        if cursor_shape is not None:
-            self.setCursor(QCursor(cursor_shape))  # type: ignore[attr-defined]
+        if edge in self._CURSOR_MAP:
+            self.setCursor(QCursor(self._CURSOR_MAP[edge]))  # type: ignore[attr-defined]
         else:
             self.unsetCursor()  # type: ignore[attr-defined]
 

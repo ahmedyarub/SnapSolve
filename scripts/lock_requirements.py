@@ -30,8 +30,8 @@ def _canonical(name: str) -> str:
 
 def _top_level(path: Path) -> list[str]:
     names = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
         match = _NAME.match(line)
         if match:
             names.append(match.group(1))
@@ -52,7 +52,11 @@ def _requires(dist: md.Distribution) -> list[str]:
 
 
 def main() -> int:
-    installed = {_canonical(d.metadata["Name"]): d for d in md.distributions()}
+    # First match on sys.path wins, as for imports: in a venv made with
+    # --system-site-packages, the venv's copy shadows the system one.
+    installed: dict[str, md.Distribution] = {}
+    for d in md.distributions():
+        installed.setdefault(_canonical(d.metadata["Name"]), d)
     pending = _top_level(REQUIREMENTS) + _top_level(CONSTRAINTS)
     missing, locked = [], {}
     while pending:

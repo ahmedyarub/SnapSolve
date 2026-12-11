@@ -8,6 +8,8 @@ from .base import LLMEngine
 
 logger = logging.getLogger(__name__)
 
+GEMINI_API_VERSION = "v1beta"
+
 
 class GoogleGenAIEngine(LLMEngine):
     def __init__(self, model: str, api_key: str, session_manager=None):
@@ -17,12 +19,20 @@ class GoogleGenAIEngine(LLMEngine):
         self._client_lock = threading.Lock()
 
     def _client(self):
-        """One client per engine, reused across requests (it pools connections)."""
+        """One client per engine, reused across requests (it pools connections).
+
+        google-genai 3 defaults to the ``v1`` API, which does not serve preview
+        models such as ``gemini-3.1-pro-preview`` (404); ``v1beta`` serves all.
+        """
         from google import genai
+        from google.genai import types
 
         with self._client_lock:
             if self._genai_client is None:
-                self._genai_client = genai.Client(api_key=self.api_key)
+                self._genai_client = genai.Client(
+                    api_key=self.api_key,
+                    http_options=types.HttpOptions(api_version=GEMINI_API_VERSION),
+                )
             return self._genai_client
 
     def _history_contents(self, types, enable_chat_sessions: bool) -> list:

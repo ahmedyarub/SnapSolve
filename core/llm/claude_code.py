@@ -99,6 +99,7 @@ class ClaudeCodeEngine(LLMEngine):
                 cwd=_neutral_cwd(),
                 timeout=30,
                 creationflags=_no_window_flag(),
+                check=False,  # the exit code is read below
             )
             status = json.loads(proc.stdout)
         except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as e:
@@ -241,8 +242,8 @@ class ClaudeCodeEngine(LLMEngine):
             if sink and piece and not (cancel_event and cancel_event.is_set()):
                 sink.process_chunk(piece, is_main=is_main)
 
-        for line in stdout:
-            line = line.strip()
+        for raw in stdout:
+            line = raw.strip()
             if not line:
                 continue
             try:

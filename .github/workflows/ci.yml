@@ -30,7 +30,7 @@ jobs:
         run: |
           python scripts/ci_requirements.py > ci-requirements.txt
           python -m pip install --upgrade pip
-          python -m pip install -r ci-requirements.txt pytest==9.0.3 ruff==0.17.4
+          python -m pip install -r ci-requirements.txt pytest==9.2.0 ruff==0.17.7
 
       - name: Ruff
         run: |

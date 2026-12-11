@@ -23,8 +23,13 @@
   ],
   "gemini": [
     {
-      "id": "gemini-3.5-flash",
-      "name": "Gemini 3.5 Flash",
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "supports_ocr": true
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
       "supports_ocr": true
     },
     {
@@ -33,23 +38,28 @@
       "supports_ocr": true
     },
     {
-      "id": "gemini-3-flash-preview",
-      "name": "Gemini 3 Flash Preview",
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-flash",
-      "name": "Gemini 2.5 Flash",
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-pro",
-      "name": "Gemini 2.5 Pro",
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-flash-lite",
-      "name": "Gemini 2.5 Flash Lite",
+      "id": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash Lite",
+      "supports_ocr": false
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
       "supports_ocr": false
     }
   ],
@@ -72,8 +82,13 @@
   ],
   "google-genai": [
     {
-      "id": "gemini-3.5-flash",
-      "name": "Gemini 3.5 Flash",
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "supports_ocr": true
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
       "supports_ocr": true
     },
     {
@@ -82,30 +97,40 @@
       "supports_ocr": true
     },
     {
-      "id": "gemini-3-flash-preview",
-      "name": "Gemini 3 Flash Preview",
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-flash",
-      "name": "Gemini 2.5 Flash",
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-pro",
-      "name": "Gemini 2.5 Pro",
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-flash-lite",
-      "name": "Gemini 2.5 Flash Lite",
+      "id": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash Lite",
+      "supports_ocr": false
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
       "supports_ocr": false
     }
   ],
   "antigravity": [
     {
-      "id": "gemini-3.5-flash",
-      "name": "Gemini 3.5 Flash (Default)",
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash (Default)",
+      "supports_ocr": true
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
       "supports_ocr": true
     },
     {
@@ -114,30 +139,25 @@
       "supports_ocr": true
     },
     {
-      "id": "gemini-2.5-pro",
-      "name": "Gemini 2.5 Pro",
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
       "supports_ocr": true
     },
     {
       "id": "antigravity-preview-05-2026",
       "name": "Antigravity Agent Preview",
       "supports_ocr": true
-    },
-    {
-      "id": "gemini-2.5-flash",
-      "name": "Gemini 2.5 Flash",
-      "supports_ocr": true
     }
   ],
   "litellm": [
     {
-      "id": "groq/llama3-8b-8192",
-      "name": "Groq Llama 3 (8B)",
+      "id": "groq/openai/gpt-oss-20b",
+      "name": "Groq GPT-OSS 20B",
       "supports_ocr": false
     },
     {
-      "id": "groq/llama3-70b-8192",
-      "name": "Groq Llama 3 (70B)",
+      "id": "groq/openai/gpt-oss-120b",
+      "name": "Groq GPT-OSS 120B",
       "supports_ocr": false
     },
     {
@@ -146,13 +166,18 @@
       "supports_ocr": true
     },
     {
-      "id": "openai/gpt-4o",
-      "name": "OpenAI GPT-4o",
+      "id": "anthropic/claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5 (API key)",
       "supports_ocr": true
     },
     {
-      "id": "openai/gpt-4o-mini",
-      "name": "OpenAI GPT-4o Mini",
+      "id": "openai/gpt-6.2-astra",
+      "name": "OpenAI GPT-6.2 Astra",
+      "supports_ocr": true
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "name": "OpenAI GPT-6 Luna",
       "supports_ocr": true
     }
   ]

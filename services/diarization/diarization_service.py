@@ -78,17 +78,15 @@ def diarize_mic(wav_path, speaker_name, model_name="base"):
     # Use faster-whisper to transcribe mic
     logging.info(f"Transcribing mic with faster-whisper ({model_name}) on {DEVICE}...")
     segments, _info = _whisper_model(model_name).transcribe(wav_path, beam_size=5)
-    results = []
-    for segment in segments:
-        results.append(
-            {
-                "start": segment.start,
-                "end": segment.end,
-                "text": segment.text.strip(),
-                "speaker": speaker_name,
-            }
-        )
-    return results
+    return [
+        {
+            "start": segment.start,
+            "end": segment.end,
+            "text": segment.text.strip(),
+            "speaker": speaker_name,
+        }
+        for segment in segments
+    ]
 
 
 def diarize_loopback(wav_path, model_name="base"):
@@ -98,7 +96,7 @@ def diarize_loopback(wav_path, model_name="base"):
     logging.info(
         f"Transcribing and diarizing loopback with whisperx ({model_name}) on {DEVICE}..."
     )
-    hf_token = os.environ.get("HF_TOKEN", False)
+    hf_token = os.environ.get("HF_TOKEN") or False
 
     audio = whisperx.load_audio(wav_path)
     result = _whisperx_model(model_name).transcribe(audio, batch_size=16)
@@ -117,17 +115,15 @@ def diarize_loopback(wav_path, model_name="base"):
 
     result = whisperx.assign_word_speakers(diarize_segments, result)
 
-    output = []
-    for segment in result["segments"]:
-        output.append(
-            {
-                "start": segment["start"],
-                "end": segment["end"],
-                "text": segment["text"].strip(),
-                "speaker": segment.get("speaker", "SPEAKER_UNKNOWN"),
-            }
-        )
-    return output
+    return [
+        {
+            "start": segment["start"],
+            "end": segment["end"],
+            "text": segment["text"].strip(),
+            "speaker": segment.get("speaker", "SPEAKER_UNKNOWN"),
+        }
+        for segment in result["segments"]
+    ]
 
 
 app = FastAPI(title="Diarization Service")

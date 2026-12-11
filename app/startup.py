@@ -22,8 +22,11 @@ try:
 
     if not QApplication.instance():
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
-except Exception:
-    pass
+except Exception as _qt_error:
+    # Logging is not configured yet; Python's last-resort handler prints this.
+    logging.getLogger(__name__).warning(
+        "Cannot share OpenGL contexts; Qt WebEngine may render badly: %s", _qt_error
+    )
 
 import threading
 

@@ -27,6 +27,7 @@ def _nvidia_smi() -> str:
             capture_output=True,
             text=True,
             timeout=15,
+            check=False,
         )
         return out.stdout.strip() or out.stderr.strip()
     except (OSError, subprocess.SubprocessError) as e:
@@ -91,7 +92,11 @@ def _check_app_import_order() -> tuple[bool, str]:
     """
     code = "import PyQt6.QtWebEngineWidgets, paddleocr, torch; print('ok')"
     out = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=300
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
     )
     ok = out.returncode == 0 and out.stdout.strip().endswith("ok")
     if ok:

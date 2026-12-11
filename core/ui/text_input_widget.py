@@ -16,6 +16,8 @@ from PyQt6.QtWidgets import (
 from core.ui.mixins import DraggableWidgetMixin, _DragHandleBar
 from core.ui.signals import app_callbacks
 
+logger = logging.getLogger(__name__)
+
 
 class TextInputWidget(DraggableWidgetMixin, QWidget):
     def __init__(self):
@@ -118,7 +120,7 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
             with open(self._HISTORY_FILE, "w", encoding="utf-8") as f:
                 json.dump(self._prompt_history, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            logging.getLogger(__name__).warning(f"Failed to save prompt history: {e}")
+            logger.warning("Failed to save prompt history: %s", e)
 
     def _add_to_history(self, text: str) -> None:
         """Append *text* to history, deduplicating consecutive entries."""
@@ -132,7 +134,7 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
 
             max_items = load_config().get("max_prompt_history", 100)
         except Exception:
-            pass
+            logger.warning("Cannot read max_prompt_history; keeping %d", max_items)
         if len(self._prompt_history) > max_items:
             self._prompt_history = self._prompt_history[-max_items:]
         self._save_prompt_history()
@@ -181,7 +183,9 @@ class TextInputWidget(DraggableWidgetMixin, QWidget):
     def _is_down_key(event) -> bool:
         return event.key() == Qt.Key.Key_Down
 
-    # noinspection PyPep8Naming
+    # PyQt6 6.12's stub types QObject.eventFilter's first argument as typing.Self;
+    # a filter receives any watched object, so the override keeps QObject | None.
+    # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None):
         if obj is self.text_edit and event.type() == event.Type.KeyPress:
             if self._is_return_key_event(event):

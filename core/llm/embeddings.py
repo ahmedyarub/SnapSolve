@@ -17,7 +17,19 @@ class EmbeddingError(RuntimeError):
     """Embedding failed. Callers must not store or compare against a result."""
 
 
+# Vectors from different models (or sizes) cannot be compared; the index stores
+# each vector with its engine's ``model_id`` and only reuses or searches matching ones.
+DEFAULT_GEMINI_EMBEDDING_MODEL = "gemini-embedding-2"
+GEMINI_EMBEDDING_DIMENSION = (
+    768  # the model's default is 3072; 768 keeps the index small
+)
+DEFAULT_LOCAL_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+LOCAL_EMBEDDING_DIMENSION = 384
+
+
 class EmbeddingEngine(abc.ABC):
+    model_id: str = ""
+
     @abc.abstractmethod
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         """Returns a 2D numpy array of shape (len(texts), embedding_dim).
@@ -31,34 +43,52 @@ class EmbeddingEngine(abc.ABC):
 
 
 class GeminiEmbeddingEngine(EmbeddingEngine):
-    def __init__(self, api_key: str, model_name: str = "text-embedding-004"):
+    def __init__(
+        self,
+        api_key: str,
+        model_name: str = DEFAULT_GEMINI_EMBEDDING_MODEL,
+        dimension: int = GEMINI_EMBEDDING_DIMENSION,
+    ):
         from google import genai
 
         self.api_key = api_key
         self.model_name = model_name
+        self.dimension = dimension
+        self.model_id = f"gemini/{model_name}@{dimension}"
         self._client = genai.Client(api_key=api_key)
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.empty((0, self.get_dimension()))
 
+        from google.genai import types
+
+        # One Content per text: gemini-embedding-2 is multimodal and embeds a
+        # plain list of strings as the parts of ONE input, returning one vector.
+        contents = [types.Content(parts=[types.Part.from_text(text=t)]) for t in texts]
         try:
             response = self._client.models.embed_content(
-                model=self.model_name, contents=texts
+                model=self.model_name,
+                contents=contents,
+                config=types.EmbedContentConfig(output_dimensionality=self.dimension),
             )
-            # response.embeddings is a list of Embedding objects with 'values'
             embeddings = [emb.values for emb in response.embeddings]
-            return np.array(embeddings, dtype=np.float32)
         except Exception as e:
             raise EmbeddingError(f"Gemini embedding failed: {e}") from e
+        if len(embeddings) != len(texts):
+            raise EmbeddingError(
+                f"Gemini returned {len(embeddings)} embeddings for {len(texts)} texts"
+            )
+        return np.array(embeddings, dtype=np.float32)
 
     def get_dimension(self) -> int:
-        return 768  # text-embedding-004 dimension
+        return self.dimension
 
 
 class LocalEmbeddingEngine(EmbeddingEngine):
-    def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+    def __init__(self, model_name: str = DEFAULT_LOCAL_EMBEDDING_MODEL):
         self.model_name = model_name
+        self.model_id = f"local/{model_name}"
         self._model = None
         self._model_lock = threading.Lock()
 
@@ -94,8 +124,7 @@ class LocalEmbeddingEngine(EmbeddingEngine):
             raise EmbeddingError(f"Local embedding failed: {e}") from e
 
     def get_dimension(self) -> int:
-        # all-MiniLM-L6-v2 dimension is 384
-        return 384
+        return LOCAL_EMBEDDING_DIMENSION
 
 
 _active_embedding_engine: EmbeddingEngine | None = None

@@ -34,8 +34,8 @@ def record_audio_in_background(stop_event, audio_queue, device_index):
                 "name", "Unknown Device"
             )
             p.terminate()
-        except Exception:
-            pass
+        except OSError:
+            pass  # invalid index: keep the generic name
 
     try:
         print(f"[Recorder] Background audio recording started on {device_name}.")

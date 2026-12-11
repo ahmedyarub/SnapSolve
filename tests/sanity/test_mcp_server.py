@@ -7,6 +7,8 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 
 
 async def main():
+    # Session names may hold emoji; a cp1252 console cannot print them.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     print("=== SnapSolve MCP Server Sanity Test (over stdio) ===")
 
     # Run the MCP server from the root of the workspace

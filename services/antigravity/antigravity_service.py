@@ -48,7 +48,7 @@ async def _get_or_create_agent(
         if _agent is None:
             logger.info("Creating new Antigravity agent (model=%s, cwd=%s)", model, cwd)
             config = LocalAgentConfig(
-                model=model or "gemini-3.5-flash",
+                model=model or "gemini-3.8-flash",
                 system_instructions=system_instructions or "",
             )
             _agent = Agent(config)

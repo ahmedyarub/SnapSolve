@@ -15,7 +15,7 @@ def _stderr_print(*args, **kwargs):
 
 builtins.print = _stderr_print
 
-from mcp.server.fastmcp import FastMCP  # noqa: E402
+from mcp.server.mcpserver import MCPServer  # noqa: E402  (mcp >= 2)
 
 # Ensure the parent directory (SnapSolve root) is in the path
 # This allows importing from core and config
@@ -29,8 +29,8 @@ from core.sessions import store  # noqa: E402
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Initialize FastMCP Server
-mcp = FastMCP("SnapSolve MCP Server")
+# Initialize the MCP server
+mcp = MCPServer("SnapSolve MCP Server")
 
 
 def _read_transcription(session_id: str) -> str | None:

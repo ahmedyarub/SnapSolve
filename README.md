@@ -299,7 +299,7 @@ With corresponding profile in `profiles.json`:
   "id": "default",
   "name": "Default Profile",
   "llm_engine": "gemini",
-  "model": "gemini-2.5-flash-lite",
+  "model": "gemini-3.5-flash-lite",
   "ocr_engine": "none",
   "prompt_id": "default",
   "enable_chat_sessions": true

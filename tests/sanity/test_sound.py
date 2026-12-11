@@ -804,7 +804,7 @@ class SoundTestApp(QMainWindow):
                 try:
                     client.close_websocket()
                 except Exception:
-                    pass
+                    pass  # best effort: the connection may already be gone
                 return False, "Server error"
 
             if client.waiting:
@@ -819,7 +819,7 @@ class SoundTestApp(QMainWindow):
                 try:
                     client.close_websocket()
                 except Exception:
-                    pass
+                    pass  # best effort: the connection may already be gone
                 return False, "Timeout"
 
             time.sleep(0.1)

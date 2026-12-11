@@ -50,8 +50,8 @@ def _collect_chunks(session_id: str, data: dict[str, Any]) -> list[dict[str, Any
     if os.path.exists(trans_path):
         try:
             with open(trans_path, encoding="utf-8") as f:
-                for idx, line in enumerate(f):
-                    line = line.strip()
+                for idx, raw in enumerate(f):
+                    line = raw.strip()
                     if line and not line.startswith("---"):  # skip separators
                         chunks.append(
                             {"type": "transcription", "index": idx, "text": line}
@@ -94,7 +94,23 @@ def _usable(embedding: Any) -> bool:
     return bool(embedding) and any(v != 0 for v in embedding)
 
 
-def _existing_embeddings(path: str) -> dict[tuple, list[float]]:
+# Indexes written before chunks recorded their model: 384-wide vectors came from
+# the local model (still the default), 768-wide ones from Gemini text-embedding-004,
+# which Google has shut down.
+_LEGACY_MODELS = {384: "local/all-MiniLM-L6-v2", 768: "gemini/text-embedding-004"}
+
+
+def chunk_model(chunk: dict[str, Any]) -> str:
+    """The ``model_id`` of the engine that embedded the chunk."""
+    model = chunk.get("model")
+    if model:
+        return model
+    size = len(chunk.get("embedding") or ())
+    return _LEGACY_MODELS.get(size, f"unknown/{size}")
+
+
+def _existing_embeddings(path: str, model_id: str) -> dict[tuple, list[float]]:
+    """Reusable vectors of the index at *path*: those made by *model_id*."""
     if not os.path.exists(path):
         return {}
     try:
@@ -106,7 +122,7 @@ def _existing_embeddings(path: str) -> dict[tuple, list[float]]:
     return {
         (c.get("type"), c.get("index"), c.get("text")): c["embedding"]
         for c in old_chunks
-        if _usable(c.get("embedding"))
+        if _usable(c.get("embedding")) and chunk_model(c) == model_id
     }
 
 
@@ -121,10 +137,12 @@ def index_session_sync(config: dict, session_id: str) -> None:
     if not chunks:
         return
 
+    engine = get_embedding_engine(config)
     emb_path = session_embeddings_path(session_id)
-    existing = _existing_embeddings(emb_path)
+    existing = _existing_embeddings(emb_path, engine.model_id)
     missing = []
     for chunk in chunks:
+        chunk["model"] = engine.model_id
         key = (chunk["type"], chunk["index"], chunk["text"])
         if key in existing:
             chunk["embedding"] = existing[key]
@@ -133,9 +151,7 @@ def index_session_sync(config: dict, session_id: str) -> None:
 
     if missing:
         try:
-            vectors = get_embedding_engine(config).embed_texts(
-                [c["text"] for c in missing]
-            )
+            vectors = engine.embed_texts([c["text"] for c in missing])
         except EmbeddingError as e:
             # Keep the old index; the next pass retries the missing chunks.
             logger.error("Indexing session %s failed: %s", session_id, e)

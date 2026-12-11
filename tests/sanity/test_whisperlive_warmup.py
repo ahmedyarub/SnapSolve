@@ -59,8 +59,8 @@ def _get_piper_model():
         with open("config/config.json") as f:
             config = json.load(f)
             piper_model = config.get("piper_model", piper_model)
-    except Exception:
-        pass
+    except (OSError, json.JSONDecodeError):
+        pass  # no or unreadable config: use the default voice
     return piper_model
 
 

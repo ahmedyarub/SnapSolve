@@ -250,3 +250,44 @@ def test_prepare_prompt_flattens_history_for_single_prompt_engines():
     assert engine._prepare_prompt("now?", True) == (
         "Previous conversation:\nUser: q0\nAssistant: a0\n\nCurrent request:\nnow?"
     )
+
+
+class _FakeEmbedModels:
+    def __init__(self, per_call=None):
+        self.per_call = per_call  # vectors to return; default one per Content
+        self.contents = None
+
+    def embed_content(self, model, contents, config):
+        from types import SimpleNamespace
+
+        self.contents = contents
+        count = len(contents) if self.per_call is None else self.per_call
+        dim = config.output_dimensionality
+        return SimpleNamespace(
+            embeddings=[SimpleNamespace(values=[0.5] * dim) for _ in range(count)]
+        )
+
+
+def _gemini_embedder(models):
+    from types import SimpleNamespace
+
+    from core.llm.embeddings import GeminiEmbeddingEngine
+
+    engine = GeminiEmbeddingEngine(api_key="test-key")
+    engine._client = SimpleNamespace(models=models)
+    return engine
+
+
+def test_gemini_embeddings_send_one_content_per_text():
+    models = _FakeEmbedModels()
+    vectors = _gemini_embedder(models).embed_texts(["a", "b", "c"])
+    # A plain list of strings would be embedded as ONE multimodal input.
+    assert [c.parts[0].text for c in models.contents] == ["a", "b", "c"]
+    assert vectors.shape == (3, 768)
+
+
+def test_gemini_embeddings_reject_a_short_answer():
+    from core.llm.embeddings import EmbeddingError
+
+    with pytest.raises(EmbeddingError):
+        _gemini_embedder(_FakeEmbedModels(per_call=1)).embed_texts(["a", "b"])

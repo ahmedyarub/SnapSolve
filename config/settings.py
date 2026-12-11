@@ -139,9 +139,9 @@ def get_audio_loopback_devices():
     try:
         import soundcard as sc
 
-        loopback_devices = []
-        for speaker in sc.all_speakers():
-            loopback_devices.append({"name": speaker.name, "id": speaker.id})
+        loopback_devices = [
+            {"name": speaker.name, "id": speaker.id} for speaker in sc.all_speakers()
+        ]
         loopback_devices.sort(key=lambda x: x["name"].lower())
         return loopback_devices
     except Exception as e:

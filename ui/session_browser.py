@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 
@@ -38,6 +39,8 @@ from PyQt6.QtWidgets import (
 from core.output import PopupWebPage
 from core.session_manager import SessionManager
 from ui.timeline_widget import SessionTimelineWidget
+
+logger = logging.getLogger(__name__)
 
 _PANE_HEADER_HEIGHT = 28
 
@@ -666,9 +669,7 @@ class SessionBrowserDialog(QDialog):
             # Add tag badges as a tooltip and suffix
             tags = meta.get("tags", [])
             if tags:
-                tag_parts = []
-                for t in tags:
-                    tag_parts.append(f"[{t}]")
+                tag_parts = [f"[{t}]" for t in tags]
                 root_item.setText(0, root_text + "  " + " ".join(tag_parts))
                 # QTreeWidgetItem has no rich text, so tags are shown in brackets
                 # with the full list in the tooltip.
@@ -858,7 +859,10 @@ class SessionBrowserDialog(QDialog):
                                 self._render_response("")
                                 return
                         except Exception:
-                            pass
+                            logger.exception(
+                                "Cannot show the transcription context of %s",
+                                session_id,
+                            )
 
             self.prompt_view.clear()
             self._render_response("")

@@ -233,11 +233,7 @@ def search_sessions(
 ):
     from core.sessions import index, store
 
-    allowed_types = (
-        set(types.split(","))
-        if types
-        else {"prompt", "response", "transcription", "app_name", "summary", "tag"}
-    )
+    allowed_types = set(types.split(",")) if types else index.SEARCHABLE_TYPES
 
     if not semantic or not q:
         # Standard text search across chunks
@@ -298,22 +294,28 @@ def search_sessions(
     if not all_chunks:
         return {"data": [], "total": 0}
 
-    allowed_types = (
-        set(types.split(","))
-        if types
-        else {"prompt", "response", "transcription", "app_name", "summary", "tag"}
-    )
-
     filtered_chunks = []
     chunk_embeddings = []
+    other_model = 0
 
     for c in all_chunks:
         if c.get("type") in allowed_types:
             emb = c.get("embedding")
-            if emb:
-                filtered_chunks.append(c)
-                chunk_embeddings.append(emb)
+            if not emb:
+                continue
+            # Vectors of another model (or size) cannot be compared with the query.
+            if index.chunk_model(c) != engine.model_id:
+                other_model += 1
+                continue
+            filtered_chunks.append(c)
+            chunk_embeddings.append(emb)
 
+    if other_model:
+        logger.warning(
+            "Semantic search skipped %d chunks indexed with another embedding model; "
+            "re-index the sessions in Settings to include them.",
+            other_model,
+        )
     if not filtered_chunks:
         return {"data": [], "total": 0}
 

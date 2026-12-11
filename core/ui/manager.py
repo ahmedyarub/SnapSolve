@@ -155,7 +155,9 @@ class UIManager(QObject):
         self.text_input.activateWindow()
         self.text_input.text_edit.setFocus()
 
-    # noinspection PyPep8Naming
+    # PyQt6 6.12's stub types QObject.eventFilter's first argument as typing.Self;
+    # a filter receives any watched object, so the override keeps QObject | None.
+    # noinspection PyPep8Naming,PyMethodOverriding
     def eventFilter(self, obj: QObject | None, event: QEvent | None):
         if event.type() == QEvent.Type.Show and self._hide_from_capture:
             apply_display_affinity(obj, exclude=True)

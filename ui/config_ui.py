@@ -372,7 +372,7 @@ class ConfigUI(QDialog):
             for device in get_audio_devices():
                 self.tts_output_device_combo.addItem(device["name"], device["name"])
         except Exception:
-            pass
+            logger.exception("Cannot list audio devices (get_audio_devices)")
 
         self.audio_input_device_combo.clear()
         self.audio_input_device_combo.addItem("Default System Input", None)
@@ -382,7 +382,7 @@ class ConfigUI(QDialog):
             for device in get_audio_input_devices():
                 self.audio_input_device_combo.addItem(device["name"], device["name"])
         except Exception:
-            pass
+            logger.exception("Cannot list audio devices (get_audio_input_devices)")
 
         self.audio_loopback_device_combo.clear()
         self.audio_loopback_device_combo.addItem("(Use input device instead)", None)
@@ -392,7 +392,7 @@ class ConfigUI(QDialog):
             for device in get_audio_loopback_devices():
                 self.audio_loopback_device_combo.addItem(device["name"], device["name"])
         except Exception:
-            pass
+            logger.exception("Cannot list audio devices (get_audio_loopback_devices)")
 
         idx = self.tts_output_device_combo.findData(current_tts)
         if idx >= 0:

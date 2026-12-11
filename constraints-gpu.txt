@@ -1,5 +1,5 @@
 # Versions of the CUDA-sensitive packages verified on an RTX 3060 (sm_86),
-# NVIDIA driver 621.14, Python 3.12, on 2026-11-12.
+# NVIDIA driver 621.47, Python 3.12, on 2026-12-11.
 #
 # Use as a constraints file so upgrades of anything else cannot drag these along:
 #   pip install -r requirements.txt -c constraints-gpu.txt
@@ -9,8 +9,8 @@
 
 # PaddleOCR on the GPU (CUDA 12.9 / cuDNN 9.9 wheels)
 paddlepaddle-gpu==3.3.1
-paddleocr==3.6.0
-paddlex==3.6.1
+paddleocr==3.8.0
+paddlex==3.8.0
 nvidia-cublas-cu12==12.9.0.13
 nvidia-cuda-runtime-cu12==12.9.37
 nvidia-cudnn-cu12==9.9.0.52
@@ -21,7 +21,7 @@ nvidia-cusparse-cu12==12.5.9.5
 nvidia-nvjitlink-cu12==12.9.86
 
 # faster-whisper / CTranslate2 (CUDA 12, float16 on sm_86)
-ctranslate2==4.7.1
+ctranslate2==4.9.2
 faster-whisper==1.2.1
 
 # Shared numeric / vision stack the GPU packages are built against
@@ -29,3 +29,7 @@ numpy==2.3.5
 opencv-python==4.13.0.92
 onnxruntime==1.26.0
 torch==2.12.0
+
+# paddlex pins PyYAML exactly; without this, newer litellm releases (which need
+# PyYAML>=6.0.3) would replace it. pip then picks the newest litellm that fits.
+PyYAML==6.0.2

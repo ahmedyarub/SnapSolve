@@ -8,7 +8,7 @@ keyboard
 mouse
 pillow
 pystray
-google-genai
+google-genai>=3
 PyQt6
 PyQt6-WebEngine
 piper-tts
@@ -28,7 +28,7 @@ websockets>=13
 uvicorn
 segno
 sentence-transformers
-mcp
+mcp>=2
 SoundCard
 scipy
 noisereduce

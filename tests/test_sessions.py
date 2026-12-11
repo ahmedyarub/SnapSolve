@@ -99,6 +99,8 @@ def test_latest_session_id(sessions_dir):
 
 
 class _FakeEngine:
+    model_id = "fake/test"
+
     def __init__(self, fail=False):
         self.fail = fail
         self.calls = []
@@ -127,8 +129,20 @@ def test_index_reuses_embeddings_and_redoes_zero_vectors(monkeypatch):
     store.atomic_json_write(
         store.session_embeddings_path("s"),
         [
-            {"type": "prompt", "index": 0, "text": "hello", "embedding": [0, 0, 0]},
-            {"type": "response", "index": 0, "text": "world", "embedding": [1, 2, 3]},
+            {
+                "type": "prompt",
+                "index": 0,
+                "text": "hello",
+                "embedding": [0, 0, 0],
+                "model": "fake/test",
+            },
+            {
+                "type": "response",
+                "index": 0,
+                "text": "world",
+                "embedding": [1, 2, 3],
+                "model": "fake/test",
+            },
         ],
     )
     index.index_session_sync({}, "s")
@@ -136,6 +150,36 @@ def test_index_reuses_embeddings_and_redoes_zero_vectors(monkeypatch):
     assert engine.calls == [["hello"]]
     chunks = {c["text"]: c["embedding"] for c in index.get_all_embeddings()}
     assert chunks == {"hello": [1.0, 1.0, 1.0], "world": [1, 2, 3]}
+
+
+def test_index_redoes_vectors_of_another_model(monkeypatch):
+    import core.llm.embeddings as emb
+
+    engine = _FakeEngine()
+    monkeypatch.setattr(emb, "get_embedding_engine", lambda cfg: engine)
+    _session_with_prompt()
+    store.atomic_json_write(
+        store.session_embeddings_path("s"),
+        [
+            {
+                "type": "prompt",
+                "index": 0,
+                "text": "hello",
+                "embedding": [1, 2, 3],
+                "model": "gemini/text-embedding-004",
+            },
+        ],
+    )
+    index.index_session_sync({}, "s")
+    # Mixing models would make search compare vectors of different spaces.
+    assert sorted(engine.calls[0]) == ["hello", "world"]
+    assert {index.chunk_model(c) for c in index.get_all_embeddings()} == {"fake/test"}
+
+
+def test_chunk_model_recognises_untagged_indexes():
+    assert index.chunk_model({"embedding": [0.1] * 384}) == "local/all-MiniLM-L6-v2"
+    assert index.chunk_model({"embedding": [0.1] * 768}) == "gemini/text-embedding-004"
+    assert index.chunk_model({"embedding": [0.1] * 3, "model": "m"}) == "m"
 
 
 def test_index_failure_keeps_previous_index(monkeypatch):
@@ -208,3 +252,40 @@ def test_session_manager_writers_do_not_clobber_each_other(monkeypatch, tmp_path
     # Every interaction kept its own copy of the image.
     assert len({h["image"] for h in data["history"]}) == 30
     assert manager.get_history() == data["history"]
+
+
+def test_semantic_search_skips_chunks_of_another_model(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import core.api_server as api_server
+    import core.llm.embeddings as emb
+
+    class _QueryEngine:
+        model_id = "fake/test"
+
+        def embed_texts(self, texts):
+            return np.ones((len(texts), 3), dtype=np.float32)
+
+    monkeypatch.setattr(emb, "get_embedding_engine", lambda cfg: _QueryEngine())
+    monkeypatch.setattr(api_server, "_api_key", "k")
+    monkeypatch.setattr(api_server, "_app_config", {"api_server_key": "k"})
+    _session_with_prompt()
+    store.atomic_json_write(
+        store.session_embeddings_path("s"),
+        [
+            {
+                "type": "prompt",
+                "index": 0,
+                "text": "hello",
+                "embedding": [1, 1, 1],
+                "model": "fake/test",
+            },
+            # Another model's vector, of another size: must not break the search.
+            {"type": "response", "index": 0, "text": "world", "embedding": [1] * 384},
+        ],
+    )
+    response = TestClient(api_server.app).get(
+        "/search", params={"q": "hi", "semantic": True}, headers={"Authorization": "k"}
+    )
+    assert response.status_code == 200
+    assert [r["text"] for r in response.json()["data"]] == ["hello"]

@@ -162,7 +162,7 @@ def run_tests():
 
 def _setup_recording_thread():
     """Setup recording thread for TTS test."""
-    global _stop_recording_event, _recorded_audio_queue, _recording_thread
+    global _recording_thread
 
     _stop_recording_event.clear()
     while not _recorded_audio_queue.empty():
@@ -207,8 +207,6 @@ def _perform_text_input_test():
 
 def _process_recorded_audio():
     """Process recorded audio for TTS recognition."""
-    global _recorded_audio_queue
-
     r: sr.Recognizer = sr.Recognizer()
     audio_filename = "recorded_tts_output.wav"
 
@@ -253,8 +251,6 @@ def _process_recorded_audio():
 
 def _cleanup_test():
     """Cleanup test resources."""
-    global _stop_recording_event, _recording_thread
-
     _stop_recording_event.set()
     if _recording_thread and _recording_thread.is_alive():
         print("Waiting for background recording thread to finish...")
@@ -269,7 +265,6 @@ def _cleanup_test():
 
 
 def test_text_source():
-    global _stop_recording_event, _recorded_audio_queue, _recording_thread
     start_time = time.perf_counter()
     test_results["test_text_source"] = "FAILED"
     test_results["test_tts"] = "FAILED"
