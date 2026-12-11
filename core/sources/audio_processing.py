@@ -97,7 +97,9 @@ class AudioEnhancer:
 
         Input audio should be float32 between -1.0 and 1.0.
         """
-        if len(audio_array) == 0:
+        if not np.any(audio_array):
+            # Empty, or digital silence (a virtual cable, an idle loopback):
+            # nothing to enhance, and noisereduce would divide by zero (NaN).
             return audio_array
 
         y = self.highpass_filter(audio_array, cutoff=80.0)

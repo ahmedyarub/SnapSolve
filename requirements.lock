@@ -177,6 +177,7 @@ ujson==5.12.1
 urllib3==2.7.0
 uvicorn==0.56.0
 wcwidth==0.7.0
+websocket-client==1.9.2
 websockets==17.4
 win32_setctime==1.2.0
 yarl==1.25.1

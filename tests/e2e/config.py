@@ -23,8 +23,15 @@ POPUP_X, POPUP_Y = 3500, 1800
 BASIC_QUESTION = "What is the fifth largest country in the world?"
 PROGRAMMING_QUESTION1 = "Write a Python hello world."
 PROGRAMMING_QUESTION2 = "Use classes"
-TTS_LOOPBACK_DEVICE_NAME = "CABLE Input (VB-Audio Virtual Cable)"
-TTS_OUTPUT_DEVICE_NAME = "CABLE Input (VB-Audio Virtual C"
+# VB-Audio Virtual Cable: what is played into "CABLE Input" (a playback
+# device) comes out of "CABLE Output" (a recording device).
+TTS_LOOPBACK_DEVICE_NAME = "CABLE Input (VB-Audio Virtual Cable)"  # the app's loopback
+TTS_OUTPUT_DEVICE_NAME = "CABLE Input (VB-Audio Virtual C"  # MME names are cut at 31
+TTS_RECORD_DEVICE_NAME = "CABLE Output (VB-Audio Virtual"  # where the tests listen
+# The app's microphone: the cable, not Windows' default mic. The app matches
+# the name exactly; this is the MME name its Settings list offers (MME cuts
+# names at 31 characters, hence the trailing space).
+APP_MIC_DEVICE_NAME = "CABLE Output (VB-Audio Virtual "
 
 # --- Subprocess Configuration ---
 MAIN_SCRIPT_PATH = "main.py"
@@ -33,6 +40,7 @@ MAIN_SCRIPT_ARGS = [
     "--popup-opacity=1.0",
     f"--tts-output-device-name={TTS_OUTPUT_DEVICE_NAME}",
     f"--audio-loopback-device-name={TTS_LOOPBACK_DEVICE_NAME}",
+    f"--audio-input-device-name={APP_MIC_DEVICE_NAME}",
     "--default-source=text",
     "--output-mode=both",
     "--transcription-language=en",

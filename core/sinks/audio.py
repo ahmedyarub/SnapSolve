@@ -105,8 +105,10 @@ class AudioSink(Sink):
 
     def _synthesize_audio_to_wav(self, text: str) -> str:
         """Synthesize audio to WAV file."""
-        # In the temp folder: the working directory may be the repository.
-        wav_file = os.path.join(tempfile.gettempdir(), "snapsolve_tts.wav")
+        # A file of its own: an earlier answer may still be playing from its
+        # file. In the temp folder: the working directory may be the repository.
+        fd, wav_file = tempfile.mkstemp(prefix="snapsolve_tts_", suffix=".wav")
+        os.close(fd)
 
         assert self.voice is not None  # _speak loads it first
         with wave.open(wav_file, "wb") as wav:
@@ -217,10 +219,10 @@ class AudioSink(Sink):
             logger.info("Synthesizing %d characters with Piper", len(text))
 
             wav_file = self._synthesize_audio_to_wav(text)
-
-            self._play_audio_file(wav_file)
-
-            os.remove(wav_file)
+            try:
+                self._play_audio_file(wav_file)
+            finally:
+                os.remove(wav_file)
 
         except ImportError:
             logger.error(

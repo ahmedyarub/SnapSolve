@@ -25,6 +25,8 @@ httpx
 resampy
 pydantic
 websockets>=13
+# The WhisperLive client (services/whisperlive) for real-time transcription.
+websocket-client
 uvicorn
 segno
 sentence-transformers

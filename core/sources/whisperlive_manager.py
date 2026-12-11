@@ -44,6 +44,21 @@ def is_whisperlive_service_online(host: str = "localhost", port: int = 9090) -> 
         return False
 
 
+def model_for_server(model: str) -> str:
+    """The model as WhisperLive's server accepts it.
+
+    The server takes a local path or a HuggingFace id ("org/name") and
+    refuses a plain size such as "large-v3", although its backend loads
+    sizes. A size becomes the folder faster-whisper keeps that model in
+    (downloaded the first time).
+    """
+    if os.path.exists(model) or "/" in model:
+        return model
+    from faster_whisper.utils import download_model
+
+    return download_model(model)
+
+
 def start_whisperlive_service(model_size: str = "small") -> subprocess.Popen | None:
     """Start WhisperLive service if not already running."""
     server_script = os.path.join(_WHISPERLIVE_PATH, "run_server.py")
@@ -64,6 +79,7 @@ def start_whisperlive_service(model_size: str = "small") -> subprocess.Popen | N
     log_path = os.path.join(_LOG_DIR, "whisperlive_server.log")
 
     try:
+        model = model_for_server(model_size)
         with open(log_path, "a", encoding="utf-8") as log_file:
             process = subprocess.Popen(
                 [
@@ -74,7 +90,7 @@ def start_whisperlive_service(model_size: str = "small") -> subprocess.Popen | N
                     "--backend",
                     "faster_whisper",
                     "--faster_whisper_custom_model_path",
-                    model_size,
+                    model,
                 ],
                 stdout=log_file,
                 stderr=subprocess.STDOUT,

@@ -9,6 +9,24 @@ from typing import TextIO, cast
 # Colour codes loguru adds around console lines.
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
+# When the app last logged a subtitle change (time.monotonic()).
+_last_subtitle = 0.0
+
+
+def wait_for_subtitles_to_settle(quiet=3.0, timeout=20.0):
+    """Wait until the app's subtitles have not changed for `quiet` seconds.
+
+    WhisperLive shows a segment while it is still hearing it and corrects it
+    a few seconds after the speech ends; submitting earlier sends half a
+    question.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if time.monotonic() - _last_subtitle >= quiet:
+            return True
+        time.sleep(0.2)
+    return False
+
 
 def show_test_ui(ui_data):
     import json
@@ -25,11 +43,8 @@ def show_test_ui(ui_data):
 def init_tests(
     launch_service_func,
     launch_app_func,
-    minimize_all_windows_func,
     check_port_in_use_func,
 ):
-    minimize_all_windows_func()
-
     if check_port_in_use_func("127.0.0.1", 8000):
         print("OCR service is already running. Using existing instance.")
         service_process = None
@@ -128,10 +143,14 @@ def launch_app(
         stdout = cast(TextIO, launched_process.stdout)
 
         def read_output():
+            global _last_subtitle
             for line in iter(stdout.readline, ""):
                 print(line, end="")
-                if _ANSI.sub("", line).rstrip().endswith(ready_line):
+                plain = _ANSI.sub("", line).rstrip()
+                if plain.endswith(ready_line):
                     is_initialized.set()
+                elif "_subtitle completed" in plain:
+                    _last_subtitle = time.monotonic()
 
         threading.Thread(target=read_output, daemon=True).start()
 

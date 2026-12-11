@@ -22,10 +22,15 @@ These tests simulate real user interactions with the SnapSolve application by:
 - The Piper voice named by `piper_model` in `config/config.json`
 
 ### Audio Setup
-For TTS and speech recognition tests, you need VB-Audio Virtual Cable installed:
-- **CABLE Output (VB-Audio Virtual)** - Used as TTS input device
-- **CABLE Input (VB-Audio Virtual C)** - Used as TTS output device
-- **Microphone or virtual input device** - Used for speech recognition testing
+For TTS and speech recognition tests, you need VB-Audio Virtual Cable installed.
+What is played into **CABLE Input** comes out of **CABLE Output**:
+- The tests speak the question into CABLE Input; the app hears it as its
+  microphone, CABLE Output (passed with `--audio-input-device-name`).
+- The app's spoken answers go to CABLE Input too, and the tests record them from
+  CABLE Output.
+
+Installing the cable makes it the Windows default playback and recording device;
+set your own devices back in Settings > System > Sound.
 
 ## Test Structure
 
@@ -55,7 +60,15 @@ UI interaction utilities:
 - `poll_button()` - Polls for button visibility
 - `find_text()` - Finds text on screen
 - `click_button()` - Clicks UI buttons
-- `minimize_all_windows()` - Minimizes all windows
+- `click_in_app()` - Clicks a fixed position only if the app's window is there
+
+#### `desktop.py`
+The desktop around the run:
+- `InputGuard` - Stops the run when you use the mouse or keyboard
+- `mute_notifications()` / `unmute_notifications()` - Do not disturb on and back
+- `minimize_windows()` / `restore_windows()` - Clears the screen and restores it
+- `back_up_settings()` / `restore_settings()` - Puts back config files the run changed
+- `recover()` - Undoes all of these after a run that was killed
 
 #### `network_utils.py`
 Network utilities:
@@ -80,7 +93,10 @@ Process management utilities:
 ### Test Execution Flow
 
 1. **Initialization**
-   - Minimizes all windows
+   - Undoes what a killed earlier run left (see Stopping a Run)
+   - Backs up `config/config.json` and the other files the app may change
+   - Minimizes the open windows and turns Do not disturb on (alarms only)
+   - Starts watching the mouse and keyboard
    - Launches OCR service (if not already running)
    - Launches main application
    - Waits for app initialization
@@ -120,9 +136,12 @@ Process management utilities:
    - Ends multi-select mode
    - Verifies combined OCR results contain target word
 
-7. **Cleanup**
+7. **Cleanup** (also after a failure or a stop)
    - Stops background recording
    - Terminates application and service processes
+   - Puts Do not disturb back as it was
+   - Restores the windows it minimized (not ones that were already minimized)
+   - Puts back the backed-up files the run changed, and says which
 
 ## Running Tests
 
@@ -144,7 +163,7 @@ them back at the end (the run saves new capture coordinates, for example).
 ### Reading the Results
 
 The run ends with a summary, one line per test, and exits with 1 when any test
-FAILED or did NOT_RUN, 0 otherwise.
+FAILED or did NOT_RUN, 2 when you stopped it, 0 otherwise.
 
 - **PASSED**: the expected word showed up in the answer popup *and* the answer
   was saved to a session (`sessions/<id>/session.json`). Each test lists the time
@@ -163,8 +182,18 @@ FAILED or did NOT_RUN, 0 otherwise.
 Copied text that answers something other than the test question (such as text
 from another window) means the capture read the wrong part of the screen.
 
-### Emergency Exit
-Press `Ctrl+Shift+Alt+Q` at any time to stop tests and clean up processes.
+### Stopping a Run
+Use the mouse or keyboard: a click, a scroll, a key press, or moving the mouse
+more than 40 px within a second stops the run (`⏹ Run stopped: ...`), cleans
+up as above and exits with 2. The tests' own clicks and keys don't count.
+
+What the run changed (Do not disturb, minimized windows, backed-up files) is
+also written to `%TEMP%/snapsolve-e2e-state.json`. If the run is killed before
+it can clean up, the next run puts all of it back first.
+
+`Not clicking (x, y): '<window>' is there, not the app.` means a click at a
+fixed position was skipped because another window (a notification, the
+desktop) was there instead of the app's.
 
 ## Configuration
 
@@ -185,10 +214,13 @@ Expected answers in `config.py`:
 - `TARGET_WORD_PROGRAMMING` - Expected answer for programming questions (default: "class")
 
 ### Audio Devices
-Configure audio devices in `config.py`:
-- `TTS_INPUT_DEVICE_NAME` - Virtual cable output device for TTS
-- `TTS_OUTPUT_DEVICE_NAME` - Virtual cable input device for TTS
-- `AUDIO_INPUT_DEVICE_NAME` - Input device for speech recognition testing
+Configure audio devices in `config.py` (MME names, cut at 31 characters, as the
+app's Settings lists them):
+- `TTS_OUTPUT_DEVICE_NAME` - Where the tests speak the question (CABLE Input)
+- `TTS_RECORD_DEVICE_NAME` - Where the tests record the app's answer (CABLE Output)
+- `APP_MIC_DEVICE_NAME` - The app's microphone (CABLE Output)
+- `TTS_LOOPBACK_DEVICE_NAME` - The app's loopback device (CABLE Input), by its
+  full name: loopback devices are not MME devices
 
 ### Application Arguments
 Modify `MAIN_SCRIPT_ARGS` in `config.py` to change application startup parameters.

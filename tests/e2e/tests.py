@@ -6,29 +6,47 @@ import tempfile
 import threading
 import time
 
-import keyboard
 import pyautogui
 import pyperclip
 import speech_recognition as sr
 from audio_utils import get_microphone_index, record_audio_in_background, speak
+from desktop import (
+    InputGuard,
+    back_up_settings,
+    forget_state,
+    minimize_windows,
+    mute_notifications,
+    recover,
+    restore_settings,
+    restore_windows,
+    unmute_notifications,
+)
 from network_utils import check_port_in_use, poll_port
 from preflight import (
-    UserSettings,
+    USER_FILES,
     answer_saved,
     audio_problem,
     screen_problem,
     voice_path,
 )
-from process_utils import cleanup, init_tests, launch_app, launch_service, show_test_ui
+from process_utils import (
+    cleanup,
+    init_tests,
+    launch_app,
+    launch_service,
+    show_test_ui,
+    wait_for_subtitles_to_settle,
+)
 from ui_utils import (
     click_button,
+    click_in_app,
     cycle_until,
     find_text,
-    minimize_all_windows,
     mouse_down_button,
     mouse_up_button,
     poll_button,
-    restore_all_windows,
+    release_mouse,
+    set_app_process,
 )
 
 from config import (
@@ -55,8 +73,8 @@ from config import (
     STOP_RECORD_BUTTON,
     TARGET_WORD_BASIC,
     TARGET_WORD_PROGRAMMING,
-    TTS_LOOPBACK_DEVICE_NAME,
     TTS_OUTPUT_DEVICE_NAME,
+    TTS_RECORD_DEVICE_NAME,
     WORKING_DIR,
 )
 
@@ -147,49 +165,46 @@ AUDIO_TESTS = ("test_tts", "test_audio_record", "test_audio_transcription")
 
 
 def run_tests() -> int:
-    """Run the suite; returns the process exit code (1 if anything failed)."""
+    """Run the suite; returns the process exit code.
+
+    0: everything that ran passed. 1: a test FAILED or did NOT_RUN.
+    2: the user used the mouse or keyboard, which stops the run.
+    """
+    for what in recover():
+        print(f"⚠ The last run was killed before cleaning up: {what}.")
     problem = screen_problem()
     if problem:
         print(f"⚠ Warning: {problem}. Clicks may miss.")
     no_audio = audio_problem()
     if no_audio:
         print(f"⚠ Speech tests will be skipped: {no_audio}.")
-    settings = UserSettings()
 
-    def exit_tests():
-        print("\nExit shortcut pressed. Cleaning up and exiting...")
-        _stop_recording_event.set()
-        if _recording_thread and _recording_thread.is_alive():
-            _recording_thread.join(timeout=2)
-        cleanup(app_process, service_process)
-        settings.restore_if_changed()
-        os._exit(1)
-
-    keyboard.add_hotkey("ctrl+shift+alt+q", exit_tests)
-
-    app_process, service_process = init_tests(
-        lambda: launch_service(SERVICE_SCRIPT_PATH, WORKING_DIR, APP_PYTHON),
-        lambda: launch_app(
-            MAIN_SCRIPT_PATH,
-            MAIN_SCRIPT_ARGS,
-            WORKING_DIR,
-            APP_PYTHON,
-            APP_READY_LINE,
-            APP_READY_TIMEOUT,
-        ),
-        minimize_all_windows,
-        check_port_in_use,
-    )
-
-    if not app_process:
-        cleanup(app_process, service_process)
-        restore_all_windows()
-        print("❌ The app did not start: no tests were run.")
-        return 1
-
-    poll_button(CYCLE_SOURCE)
-
+    backup = back_up_settings(USER_FILES)
+    windows = minimize_windows()
+    notifications = mute_notifications()
+    guard = InputGuard()
+    guard.start()
+    print("Using the mouse or keyboard stops the run.")
+    app_process = service_process = None
     try:
+        app_process, service_process = init_tests(
+            lambda: launch_service(SERVICE_SCRIPT_PATH, WORKING_DIR, APP_PYTHON),
+            lambda: launch_app(
+                MAIN_SCRIPT_PATH,
+                MAIN_SCRIPT_ARGS,
+                WORKING_DIR,
+                APP_PYTHON,
+                APP_READY_LINE,
+                APP_READY_TIMEOUT,
+            ),
+            check_port_in_use,
+        )
+        if not app_process:
+            print("❌ The app did not start: no tests were run.")
+            return 1
+
+        set_app_process(app_process.pid)
+        poll_button(CYCLE_SOURCE)
         test_text_source(audio_ok=not no_audio)
         if no_audio:
             _skip(("test_tts",), no_audio)
@@ -198,15 +213,25 @@ def run_tests() -> int:
             _skip(("test_audio_record", "test_audio_transcription"), no_audio)
         else:
             test_audio_record()
+    except KeyboardInterrupt:
+        print(f"\n⏹ Run stopped: {guard.reason or 'Ctrl+C'}.")
     finally:
+        guard.stop()
+        release_mouse()
         _stop_recording_event.set()
         if _recording_thread and _recording_thread.is_alive():
             _recording_thread.join(timeout=2)
         cleanup(app_process, service_process)
-        restore_all_windows()
-        for rel in settings.restore_if_changed():
+        unmute_notifications(notifications)
+        restore_windows(windows)
+        for rel in restore_settings(backup):
             print(f"⚠ The run changed {rel}; the original was put back.")
+        forget_state()
         show_test_summary()
+        if guard.reason:
+            print(f"⏹ Stopped early ({guard.reason}): the results are incomplete.")
+    if guard.reason:
+        return 2
     return 1 if any(r in ("FAILED", "NOT_RUN") for r in test_results.values()) else 0
 
 
@@ -221,7 +246,7 @@ def _setup_recording_thread():
         except queue.Empty:
             pass
 
-    mic_index = get_microphone_index(TTS_LOOPBACK_DEVICE_NAME)
+    mic_index = get_microphone_index(TTS_RECORD_DEVICE_NAME)
 
     _recording_thread = threading.Thread(
         target=record_audio_in_background,
@@ -237,7 +262,8 @@ def _setup_recording_thread():
 def _perform_text_input_test():
     """Perform text input test."""
     print(f"Clicking specific position ({PROMPT_X}, {PROMPT_Y})...")
-    pyautogui.click(x=PROMPT_X, y=PROMPT_Y)
+    if not click_in_app(PROMPT_X, PROMPT_Y):
+        return
 
     print("Pasting the question...")
     pyperclip.copy(BASIC_QUESTION + " Answer with one word only.")
@@ -385,6 +411,7 @@ def test_audio_record():
 def test_audio_transcription():
     start_time = time.perf_counter()
     test_results["test_audio_transcription"] = "FAILED"
+    asked_at = time.time()
 
     with _step("test_audio_transcription", "Start recording"):
         click_button(RECORD_BUTTON)
@@ -396,23 +423,34 @@ def test_audio_transcription():
             TTS_OUTPUT_DEVICE_NAME,
             voice_path(),
         )
-        time.sleep(1)
+        if not wait_for_subtitles_to_settle():
+            print("The subtitles were still changing; submitting them anyway.")
 
     with _step("test_audio_transcription", "Click transcription"):
         print("Clicking on transcription...")
-        pyautogui.doubleClick(x=1700, y=2000)
+        click_in_app(1700, 2000, double=True)
         time.sleep(2)
 
     with _step("test_audio_transcription", "Find transcription text"):
-        if find_text(TARGET_WORD_BASIC, POPUP_X, POPUP_Y):
+        # The popup may still show the previous test's answer: only an
+        # answer saved since this test started counts.
+        if not find_text(TARGET_WORD_BASIC, POPUP_X, POPUP_Y):
+            test_notes["test_audio_transcription"] = (
+                f"'{TARGET_WORD_BASIC}' not in the popup"
+            )
+            print(
+                f"\n❌ FAILURE: The word '{TARGET_WORD_BASIC}' was NOT found after multiple retries."
+            )
+        elif not answer_saved(TARGET_WORD_BASIC, asked_at):
+            test_notes["test_audio_transcription"] = (
+                "no new answer saved (the popup showed an old one)"
+            )
+            print("\n❌ FAILURE: no new answer was saved to the session.")
+        else:
             print(
                 f"\n✅ SUCCESS: The word '{TARGET_WORD_BASIC}' was found in the transcription!"
             )
             test_results["test_audio_transcription"] = "PASSED"
-        else:
-            print(
-                f"\n❌ FAILURE: The word '{TARGET_WORD_BASIC}' was NOT found after multiple retries."
-            )
 
     with _step("test_audio_transcription", "Stop recording"):
         click_button(STOP_RECORD_BUTTON)
@@ -424,6 +462,7 @@ def test_audio_transcription():
 def test_audio_recording():
     start_time = time.perf_counter()
     test_results["test_audio_record"] = "FAILED"
+    asked_at = time.time()
 
     with _step("test_audio_record", "Hold record button"):
         mouse_down_button(RECORD_BUTTON)
@@ -438,15 +477,23 @@ def test_audio_recording():
         time.sleep(1)
 
     with _step("test_audio_record", "Find response text"):
-        if find_text(TARGET_WORD_BASIC, POPUP_X, POPUP_Y):
+        # The popup may still show the previous test's answer: only an
+        # answer saved since this test started counts.
+        if not find_text(TARGET_WORD_BASIC, POPUP_X, POPUP_Y):
+            test_notes["test_audio_record"] = f"'{TARGET_WORD_BASIC}' not in the popup"
+            print(
+                f"\n❌ FAILURE: The word '{TARGET_WORD_BASIC}' was NOT found after multiple retries."
+            )
+        elif not answer_saved(TARGET_WORD_BASIC, asked_at):
+            test_notes["test_audio_record"] = (
+                "no new answer saved (the popup showed an old one)"
+            )
+            print("\n❌ FAILURE: no new answer was saved to the session.")
+        else:
             print(
                 f"\n✅ SUCCESS: The word '{TARGET_WORD_BASIC}' was found in the audio!"
             )
             test_results["test_audio_record"] = "PASSED"
-        else:
-            print(
-                f"\n❌ FAILURE: The word '{TARGET_WORD_BASIC}' was NOT found after multiple retries."
-            )
 
     test_times["test_audio_record"] = time.perf_counter() - start_time
 

@@ -1,9 +1,63 @@
+import ctypes
 import time
+from ctypes import wintypes
 
+import psutil
 import pyautogui
 import pyperclip
 
 from config import CYCLE_SOURCE, ERROR_RESPONSES
+
+# Whether mouse_down_button is holding the left button down.
+_mouse_held = False
+
+# The launched app's process id (set_app_process); see app_window_at.
+_app_pid: int | None = None
+
+_user32 = ctypes.WinDLL("user32")
+_user32.WindowFromPoint.restype = wintypes.HWND
+_user32.WindowFromPoint.argtypes = [wintypes.POINT]
+_user32.GetAncestor.restype = wintypes.HWND
+_user32.GetAncestor.argtypes = [wintypes.HWND, ctypes.c_uint]
+
+
+def set_app_process(pid: int) -> None:
+    global _app_pid
+    _app_pid = pid
+
+
+def app_window_at(x: int, y: int) -> str:
+    """ "" if the app's window is at (x, y), else the title of what is there.
+
+    Clicks and key presses at fixed positions go to whatever window is there;
+    when the app's widget is missing, that can be another app's window.
+    """
+    hwnd = _user32.WindowFromPoint(wintypes.POINT(x, y))
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    try:
+        process = psutil.Process(pid.value)
+        # The venv's python.exe runs the app as its child process.
+        if _app_pid in [process.pid] + [p.pid for p in process.parents()]:
+            return ""
+    except psutil.Error:
+        pass
+    title = ctypes.create_unicode_buffer(200)
+    _user32.GetWindowTextW(_user32.GetAncestor(hwnd, 2), title, 200)  # GA_ROOT
+    return title.value or "the desktop"
+
+
+def click_in_app(x: int, y: int, double: bool = False) -> bool:
+    """Click (x, y) only if the app's window is there."""
+    other = app_window_at(x, y)
+    if other:
+        print(f"Not clicking ({x}, {y}): '{other}' is there, not the app.")
+        return False
+    if double:
+        pyautogui.doubleClick(x=x, y=y)
+    else:
+        pyautogui.click(x=x, y=y)
+    return True
 
 
 def cycle_until(target_button):
@@ -66,7 +120,11 @@ def find_text(text, popup_x, popup_y):
     retries = 0
     while retries < 10:
         print(f"Clicking second text box at ({popup_x}, {popup_y})...")
-        pyautogui.click(x=popup_x, y=popup_y)
+        if not click_in_app(popup_x, popup_y):
+            # No popup (yet): never select and copy in another app's window.
+            retries += 1
+            time.sleep(1)
+            continue
 
         print("Selecting and copying text...")
         pyautogui.hotkey("ctrl", "a")
@@ -151,8 +209,10 @@ def mouse_down_button(image, timeout=10, check_once=False):
     if button_location is None:
         return False
 
+    global _mouse_held
     print("Button found! Performing mouse down...")
     pyautogui.mouseDown(button_location)
+    _mouse_held = True
 
     return True
 
@@ -162,17 +222,15 @@ def mouse_up_button():
     Performs a mouse up action (release).
     """
 
+    global _mouse_held
     print("Button found! Performing mouse up...")
     pyautogui.mouseUp()
+    _mouse_held = False
 
 
-def minimize_all_windows():
-    print("Minimizing all windows...")
-    pyautogui.hotkey("win", "d")
-    time.sleep(1)
-
-
-def restore_all_windows():
-    print("Restoring all windows...")
-    pyautogui.hotkey("win", "shift", "m")
-    time.sleep(1)
+def release_mouse():
+    """Let go of a button a stopped run was still holding down."""
+    global _mouse_held
+    if _mouse_held:
+        pyautogui.mouseUp()
+        _mouse_held = False

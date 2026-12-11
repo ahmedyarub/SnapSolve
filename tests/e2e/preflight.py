@@ -11,14 +11,12 @@
 
 import json
 import os
-import shutil
-import tempfile
 import time
 
 from config import (
     SCREEN_SIZE,
-    TTS_LOOPBACK_DEVICE_NAME,
     TTS_OUTPUT_DEVICE_NAME,
+    TTS_RECORD_DEVICE_NAME,
     WORKING_DIR,
 )
 
@@ -55,8 +53,8 @@ def audio_problem() -> str:
     finally:
         p.terminate()
     missing = []
-    if not any(TTS_LOOPBACK_DEVICE_NAME.lower() in n.lower() for n in inputs):
-        missing.append(f"recording device '{TTS_LOOPBACK_DEVICE_NAME}'")
+    if not any(TTS_RECORD_DEVICE_NAME.lower() in n.lower() for n in inputs):
+        missing.append(f"recording device '{TTS_RECORD_DEVICE_NAME}'")
     if TTS_OUTPUT_DEVICE_NAME not in outputs:
         missing.append(f"playback device '{TTS_OUTPUT_DEVICE_NAME}'")
     if missing:
@@ -80,34 +78,6 @@ def voice_path() -> str:
     if model and not os.path.isabs(model):
         model = os.path.join(WORKING_DIR, model)
     return model if model and os.path.exists(model) else ""
-
-
-class UserSettings:
-    """A copy of the user's settings files, restored if the run changed them."""
-
-    def __init__(self):
-        self._backup = tempfile.mkdtemp(prefix="snapsolve-e2e-")
-        self._saved: dict[str, bytes] = {}
-        for rel in USER_FILES:
-            path = os.path.join(WORKING_DIR, rel)
-            if os.path.exists(path):
-                with open(path, "rb") as f:
-                    self._saved[rel] = f.read()
-                shutil.copy2(path, os.path.join(self._backup, os.path.basename(rel)))
-        print(f"Settings backed up to {self._backup}")
-
-    def restore_if_changed(self) -> list[str]:
-        """Put back changed files; returns the ones that had changed."""
-        changed = []
-        for rel, data in self._saved.items():
-            path = os.path.join(WORKING_DIR, rel)
-            with open(path, "rb") as f:
-                if f.read() == data:
-                    continue
-            with open(path, "wb") as f:
-                f.write(data)
-            changed.append(rel)
-        return changed
 
 
 def saved_answers(since: float) -> list[str]:
