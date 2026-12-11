@@ -79,6 +79,8 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
         self._is_loaded = True
         for js in self._pending_js:
             self._popup_page.runJavaScript(js)
+        if self._pending_js:
+            self._fit_to_content()
         self._pending_js.clear()
 
     def apply_opacity(self, opacity: float):
@@ -112,27 +114,14 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
         else:
             self._pending_js.append(js_code)
 
-        # Determine size and position
-        primary_screen = QApplication.primaryScreen()
-        assert primary_screen is not None
-        screen = primary_screen.size()
-        max_w, max_h = int(screen.width() * 0.5), int(screen.height() * 0.5)
-
-        word_count = len(text.split())
-        is_long = is_result and word_count > 10
-
-        if is_long:
-            # Estimate sizing, max out at 50%
-            self.resize(max_w, max_h)
-        else:
-            # Small popup
-            self.resize(400, 150)
-
-        # Position bottom right
-        w, h = self.width(), self.height()
-        x = screen.width() - w - 50
-        y = screen.height() - h - 100
-        self.move(x, y)
+        # Width from the text (prose reads better wide); height, and the
+        # width code lines need, from the rendered page.
+        screen = self._screen_size()
+        is_long = is_result and len(text.split()) > 10
+        self.resize(int(screen.width() * 0.5) if is_long else 400, self.height())
+        self._fit_to_content()
+        # Diagrams render after the text: measure again once they have.
+        QTimer.singleShot(500, self._fit_to_content)
 
         if auto_close:
             self.close_btn.hide()
@@ -142,6 +131,36 @@ class PopupWidget(ResizableWidgetMixin, DraggableWidgetMixin, QWidget):
             self.auto_close_timer.stop()
 
         self.show()
+
+    @staticmethod
+    def _screen_size() -> QSize:
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        return primary_screen.size()
+
+    def _fit_to_content(self):
+        """Size the popup to the rendered answer, within half the screen.
+
+        The size can't be told from the text: five lines of code are nine
+        "words" and got a box two lines high.
+        """
+        if self._is_loaded:
+            self._popup_page.runJavaScript("contentSize()", self._apply_content_size)
+        else:
+            self._apply_content_size(None)
+
+    def _apply_content_size(self, size):
+        screen = self._screen_size()
+        max_w, max_h = int(screen.width() * 0.5), int(screen.height() * 0.5)
+        if isinstance(size, dict):
+            chrome_h = self.height() - self.web_view.height()
+            w = min(max_w, self.width() + int(size.get("extraWidth", 0)))
+            h = min(max_h, max(150, int(size.get("height", 0)) + chrome_h))
+        else:
+            w, h = self.width(), max(150, self.height())
+        self.resize(w, h)
+        # Bottom right
+        self.move(screen.width() - w - 50, screen.height() - h - 100)
 
     def load_url(self, url: str):
         self._is_loaded = False

@@ -14,6 +14,19 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # When the app last logged a subtitle change (time.monotonic()).
 _last_subtitle = 0.0
 
+# The app's log lines with when they arrived (time.monotonic()), newest last.
+_app_log: list[tuple[float, str]] = []
+
+
+def wait_for_app_log(text, since, timeout=60.0):
+    """Wait until the app logs a line containing `text` after `since`."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if any(at >= since and text in line for at, line in reversed(_app_log)):
+            return True
+        time.sleep(0.2)
+    return False
+
 
 def wait_for_subtitles_to_settle(quiet=3.0, timeout=20.0):
     """Wait until the app's subtitles have not changed for `quiet` seconds.
@@ -168,6 +181,7 @@ def launch_app(
             for line in iter(stdout.readline, ""):
                 print(line, end="")
                 plain = _ANSI.sub("", line).rstrip()
+                _app_log.append((time.monotonic(), plain))
                 if plain.endswith(ready_line):
                     is_initialized.set()
                 elif "_subtitle completed" in plain:

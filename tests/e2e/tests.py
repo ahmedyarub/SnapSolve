@@ -35,6 +35,7 @@ from process_utils import (
     launch_app,
     launch_service,
     show_test_ui,
+    wait_for_app_log,
     wait_for_subtitles_to_settle,
 )
 from ui_utils import (
@@ -414,8 +415,12 @@ def test_audio_transcription():
     asked_at = time.time()
 
     with _step("test_audio_transcription", "Start recording"):
+        clicked_at = time.monotonic()
         click_button(RECORD_BUTTON)
-        time.sleep(1)
+        # The first recording starts the WhisperLive server (a few seconds):
+        # speech before the app is connected to it is never transcribed.
+        if not wait_for_app_log("WhisperLive clients initialized", clicked_at):
+            print("The app never started transcribing; speaking anyway.")
 
     with _step("test_audio_transcription", "Speak question"):
         speak(

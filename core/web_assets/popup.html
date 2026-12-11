@@ -225,6 +225,16 @@
             });
         })();
 
+        // What the popup needs to show the answer without scrolling: the
+        // page's height, and how much wider the widest code block is.
+        function contentSize() {
+            let extraWidth = 0;
+            document.querySelectorAll('pre').forEach((pre) => {
+                extraWidth = Math.max(extraWidth, pre.scrollWidth - pre.clientWidth);
+            });
+            return { height: Math.ceil(document.body.getBoundingClientRect().height), extraWidth: extraWidth };
+        }
+
         function updateContent(markdownText) {
             try {
                 if (!window.shikiHighlight && window.shikiReady) {
