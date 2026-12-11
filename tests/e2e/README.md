@@ -15,15 +15,11 @@ These tests simulate real user interactions with the SnapSolve application by:
 ## Prerequisites
 
 ### Required Software
-- Python 3.8+
-- VB-Audio Virtual Cable (for TTS testing)
-- Display with sufficient resolution (tests use coordinates up to 3500x1900)
-
-### Python Dependencies
-Install required packages:
-```bash
-pip install -r requirements.txt
-```
+- The project venv (`.venv`, Python 3.12) with the app installed, plus this folder's
+  packages: `.venv/Scripts/python -m pip install -r tests/e2e/requirements.txt`
+- A 3840x2160 screen (`SCREEN_SIZE` in `config.py`): the clicks use fixed coordinates
+- VB-Audio Virtual Cable, for the speech tests only (see below)
+- The Piper voice named by `piper_model` in `config/config.json`
 
 ### Audio Setup
 For TTS and speech recognition tests, you need VB-Audio Virtual Cable installed:
@@ -131,10 +127,41 @@ Process management utilities:
 ## Running Tests
 
 ### Basic Execution
-```bash
+```powershell
 cd tests/e2e
-python tests.py
+../../.venv/Scripts/python tests.py
 ```
+
+The run takes over the mouse and keyboard for about a minute: it presses Win+D,
+launches the OCR service (port 8000) and the app from `.venv`, and clicks through
+the app. Don't use the PC meanwhile. The question window it shows is raised above
+other apps (SnapSolve's own widgets stay on top of it).
+
+Before anything starts, a preflight checks the screen size, the audio cable and
+the voice. It backs up `config/config.json` and `config/profiles.json` and puts
+them back at the end (the run saves new capture coordinates, for example).
+
+### Reading the Results
+
+The run ends with a summary, one line per test, and exits with 1 when any test
+FAILED or did NOT_RUN, 0 otherwise.
+
+- **PASSED**: the expected word showed up in the answer popup *and* the answer
+  was saved to a session (`sessions/<id>/session.json`). Each test lists the time
+  of its steps; compare them with earlier runs to spot slowdowns (a capture takes
+  about 6 s, text input about 8 s with `gemini-3.5-flash-lite`).
+- **SKIPPED**: the test can't run on this PC, with the reason (the speech tests
+  without VB-Audio Virtual Cable). Not a failure.
+- **FAILED**: the note says which check failed. For a capture test it also names a
+  screenshot taken when the capture ran (`%TEMP%/snapsolve-e2e-<test>.png`).
+  Look at it first: if the question isn't visible in the selected area, the
+  screen was covered and the app is fine; if it is, read the `Recognized N
+  characters` line of the OCR service and the app's log above the summary.
+- **NOT_RUN**: the run stopped before the test (for example, the app never
+  logged `Ready.`).
+
+Copied text that answers something other than the test question (such as text
+from another window) means the capture read the wrong part of the screen.
 
 ### Emergency Exit
 Press `Ctrl+Shift+Alt+Q` at any time to stop tests and clean up processes.

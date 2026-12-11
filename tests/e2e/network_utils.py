@@ -6,7 +6,7 @@ def check_port_in_use(host, port):
     try:
         with socket.create_connection((host, port), timeout=1):
             return True
-    except (ConnectionRefusedError, ConnectionResetError):
+    except OSError:  # refused, reset or timed out
         return False
 
 

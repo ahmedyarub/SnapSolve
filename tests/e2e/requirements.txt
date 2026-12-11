@@ -1,8 +1,11 @@
-pyautogu
-opencv-python
+# The e2e suite runs with the project venv, which has all of these through
+# requirements.txt; this list is for a separate test environment.
+pyautogui
+opencv-contrib-python
 pyperclip
 pillow
-pytest
 PyQt6
 keyboard
 speechrecognition
+pyaudio
+piper-tts

@@ -1,6 +1,8 @@
 import contextlib
 import os
 import queue
+import sys
+import tempfile
 import threading
 import time
 
@@ -10,6 +12,13 @@ import pyperclip
 import speech_recognition as sr
 from audio_utils import get_microphone_index, record_audio_in_background, speak
 from network_utils import check_port_in_use, poll_port
+from preflight import (
+    UserSettings,
+    answer_saved,
+    audio_problem,
+    screen_problem,
+    voice_path,
+)
 from process_utils import cleanup, init_tests, launch_app, launch_service, show_test_ui
 from ui_utils import (
     click_button,
@@ -23,6 +32,9 @@ from ui_utils import (
 )
 
 from config import (
+    APP_PYTHON,
+    APP_READY_LINE,
+    APP_READY_TIMEOUT,
     BASIC_QUESTION,
     CANCEL_SOURCE,
     CAPTURE_BUTTON,
@@ -63,6 +75,9 @@ test_results = {
     "test_audio_transcription": "NOT_RUN",  # Audio transcription test
 }
 
+# Why a test was skipped or failed, shown in the summary.
+test_notes: dict[str, str] = {}
+
 # --- Test timing tracking ---
 test_times: dict[str, float] = {}
 test_steps: dict[str, list[tuple[str, float]]] = {}
@@ -92,16 +107,13 @@ def show_test_summary():
     print("TEST SUMMARY")
     print("=" * 60)
 
+    symbols = {"NOT_RUN": "❓", "PASSED": "✅", "SKIPPED": "⏭"}
     for test_name, result in test_results.items():
-        if result == "NOT_RUN":
-            status_symbol = "❓"
-        elif result == "PASSED":
-            status_symbol = "✅"
-        else:
-            status_symbol = "❌"
+        status_symbol = symbols.get(result, "❌")
         elapsed = test_times.get(test_name)
         time_str = f" ({_format_duration(elapsed)})" if elapsed is not None else ""
-        print(f"{status_symbol} {test_name}: {result}{time_str}")
+        note = f" — {test_notes[test_name]}" if test_name in test_notes else ""
+        print(f"{status_symbol} {test_name}: {result}{time_str}{note}")
 
         steps = test_steps.get(test_name, [])
         for step_label, step_elapsed in steps:
@@ -112,52 +124,90 @@ def show_test_summary():
     passed_count = sum(1 for result in test_results.values() if result == "PASSED")
     failed_count = sum(1 for result in test_results.values() if result == "FAILED")
     not_run_count = sum(1 for result in test_results.values() if result == "NOT_RUN")
+    skipped_count = sum(1 for result in test_results.values() if result == "SKIPPED")
 
     total_time = sum(test_times.values())
 
     print(f"Total: {len(test_results)} tests")
     print(f"Passed: {passed_count}")
     print(f"Failed: {failed_count}")
+    print(f"Skipped: {skipped_count}")
     print(f"Not Run: {not_run_count}")
     print(f"Total Time: {_format_duration(total_time)}")
     print("=" * 60)
 
 
-def run_tests():
+def _skip(names, reason):
+    for name in names:
+        test_results[name] = "SKIPPED"
+        test_notes[name] = reason
+
+
+AUDIO_TESTS = ("test_tts", "test_audio_record", "test_audio_transcription")
+
+
+def run_tests() -> int:
+    """Run the suite; returns the process exit code (1 if anything failed)."""
+    problem = screen_problem()
+    if problem:
+        print(f"⚠ Warning: {problem}. Clicks may miss.")
+    no_audio = audio_problem()
+    if no_audio:
+        print(f"⚠ Speech tests will be skipped: {no_audio}.")
+    settings = UserSettings()
+
     def exit_tests():
         print("\nExit shortcut pressed. Cleaning up and exiting...")
         _stop_recording_event.set()
         if _recording_thread and _recording_thread.is_alive():
             _recording_thread.join(timeout=2)
         cleanup(app_process, service_process)
-        os._exit(0)
+        settings.restore_if_changed()
+        os._exit(1)
 
     keyboard.add_hotkey("ctrl+shift+alt+q", exit_tests)
 
     app_process, service_process = init_tests(
-        lambda: launch_service(SERVICE_SCRIPT_PATH, WORKING_DIR),
-        lambda: launch_app(MAIN_SCRIPT_PATH, MAIN_SCRIPT_ARGS, WORKING_DIR),
+        lambda: launch_service(SERVICE_SCRIPT_PATH, WORKING_DIR, APP_PYTHON),
+        lambda: launch_app(
+            MAIN_SCRIPT_PATH,
+            MAIN_SCRIPT_ARGS,
+            WORKING_DIR,
+            APP_PYTHON,
+            APP_READY_LINE,
+            APP_READY_TIMEOUT,
+        ),
         minimize_all_windows,
         check_port_in_use,
     )
 
     if not app_process:
         cleanup(app_process, service_process)
-        return
+        restore_all_windows()
+        print("❌ The app did not start: no tests were run.")
+        return 1
 
     poll_button(CYCLE_SOURCE)
 
     try:
-        test_text_source()
+        test_text_source(audio_ok=not no_audio)
+        if no_audio:
+            _skip(("test_tts",), no_audio)
         test_image_source()
-        test_audio_record()
+        if no_audio:
+            _skip(("test_audio_record", "test_audio_transcription"), no_audio)
+        else:
+            test_audio_record()
     finally:
-        show_test_summary()
         _stop_recording_event.set()
         if _recording_thread and _recording_thread.is_alive():
             _recording_thread.join(timeout=2)
         cleanup(app_process, service_process)
         restore_all_windows()
+        for rel in settings.restore_if_changed():
+            print(f"⚠ The run changed {rel}; the original was put back.")
+        show_test_summary()
+    return 1 if any(r in ("FAILED", "NOT_RUN") for r in test_results.values()) else 0
 
 
 def _setup_recording_thread():
@@ -264,16 +314,23 @@ def _cleanup_test():
     time.sleep(1)
 
 
-def test_text_source():
+def test_text_source(audio_ok: bool = True):
     start_time = time.perf_counter()
     test_results["test_text_source"] = "FAILED"
-    test_results["test_tts"] = "FAILED"
+    if audio_ok:
+        test_results["test_tts"] = "FAILED"
+        with _step("test_text_source", "Setup recording thread"):
+            _setup_recording_thread()
 
-    with _step("test_text_source", "Setup recording thread"):
-        _setup_recording_thread()
-
+    asked_at = time.time()
     with _step("test_text_source", "Text input and LLM response"):
         found_target_word = _perform_text_input_test()
+
+    with _step("test_text_source", "Answer saved to the session"):
+        saved = answer_saved(TARGET_WORD_BASIC, asked_at)
+    if found_target_word and not saved:
+        test_notes["test_text_source"] = "shown in the popup but not saved"
+        found_target_word = False
 
     with _step("test_text_source", "Cleanup"):
         _cleanup_test()
@@ -289,6 +346,8 @@ def test_text_source():
         return
 
     test_times["test_text_source"] = time.perf_counter() - start_time
+    if not audio_ok:
+        return
 
     print("\n--- Starting TTS Recognition Test (Processing recorded audio) ---")
     tts_start_time = time.perf_counter()
@@ -300,6 +359,9 @@ def test_text_source():
 def test_image_source():
     if not poll_port("127.0.0.1", 8000):
         print("OCR service not available. Aborting image tests.")
+        for name in ("test_capture", "test_multi_capture"):
+            test_results[name] = "FAILED"
+            test_notes[name] = "the OCR service on port 8000 did not start"
         return
 
     cycle_until(CAPTURE_BUTTON)
@@ -329,7 +391,11 @@ def test_audio_transcription():
         time.sleep(1)
 
     with _step("test_audio_transcription", "Speak question"):
-        speak("Answer with one word only:\n" + BASIC_QUESTION, TTS_OUTPUT_DEVICE_NAME)
+        speak(
+            "Answer with one word only:\n" + BASIC_QUESTION,
+            TTS_OUTPUT_DEVICE_NAME,
+            voice_path(),
+        )
         time.sleep(1)
 
     with _step("test_audio_transcription", "Click transcription"):
@@ -364,7 +430,7 @@ def test_audio_recording():
         time.sleep(1)
 
     with _step("test_audio_record", "Speak question"):
-        speak(BASIC_QUESTION, TTS_OUTPUT_DEVICE_NAME)
+        speak(BASIC_QUESTION, TTS_OUTPUT_DEVICE_NAME, voice_path())
         time.sleep(1)
 
     with _step("test_audio_record", "Release record button"):
@@ -385,24 +451,34 @@ def test_audio_recording():
     test_times["test_audio_record"] = time.perf_counter() - start_time
 
 
-def finalize_image_test(capture_button, target_word, ui_process):
+def finalize_image_test(capture_button, target_word, ui_process, test_name):
     test_results["test_capture_temp"] = "FAILED"
 
+    asked_at = time.time()
     if not click_button(capture_button):
+        test_notes[test_name] = "capture button not found"
         return
+
+    # What was on screen when the capture ran, to judge a failure by.
+    shot = os.path.join(tempfile.gettempdir(), f"snapsolve-e2e-{test_name}.png")
+    pyautogui.screenshot(shot)
 
     time.sleep(1)
 
     ui_process.kill()
     ui_process.wait()
 
-    if find_text(target_word, POPUP_X, POPUP_Y):
-        print(f"\n✅ SUCCESS: The word '{target_word}' was found in the text!")
-        test_results["test_capture_temp"] = "PASSED"
-    else:
+    if not find_text(target_word, POPUP_X, POPUP_Y):
+        test_notes[test_name] = f"'{target_word}' not in the popup; screen: {shot}"
         print(
             f"\n❌ FAILURE: The word '{target_word}' was NOT found after multiple retries."
         )
+    elif not answer_saved(target_word, asked_at):
+        test_notes[test_name] = "shown in the popup but not saved"
+        print("\n❌ FAILURE: the answer was not saved to the session.")
+    else:
+        print(f"\n✅ SUCCESS: The word '{target_word}' was found in the text!")
+        test_results["test_capture_temp"] = "PASSED"
 
     click_button(CANCEL_SOURCE, True)
 
@@ -434,7 +510,9 @@ def test_capture():
         time.sleep(1)
 
     with _step("test_capture", "Capture and find text"):
-        finalize_image_test(CAPTURE_BUTTON, TARGET_WORD_BASIC, ui_process)
+        finalize_image_test(
+            CAPTURE_BUTTON, TARGET_WORD_BASIC, ui_process, "test_capture"
+        )
 
     # Update result based on whether the test passed
     if test_results.get("test_capture_temp") == "PASSED":
@@ -483,7 +561,12 @@ def test_multi_capture():
         find_text("Captured", POPUP_X, POPUP_Y)
 
     with _step("test_multi_capture", "Finalize and find text"):
-        finalize_image_test(END_MULTISELECT_SOURCE, TARGET_WORD_PROGRAMMING, ui_process)
+        finalize_image_test(
+            END_MULTISELECT_SOURCE,
+            TARGET_WORD_PROGRAMMING,
+            ui_process,
+            "test_multi_capture",
+        )
 
     # Update result based on whether the test passed
     if test_results.get("test_capture_temp") == "PASSED":
@@ -495,4 +578,4 @@ def test_multi_capture():
 
 
 if __name__ == "__main__":
-    run_tests()
+    sys.exit(run_tests())

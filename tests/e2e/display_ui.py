@@ -11,12 +11,12 @@ class BottomUI(QWidget):
     def __init__(self, data):
         super().__init__()
 
-        # 1. Set Window Flags
-        # FramelessWindowHint: Removes the title bar and borders
-        # WindowStaysOnBottomHint: Pushes the window behind all other active windows
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnBottomHint
-        )
+        # 1. A frameless, ordinary window. main() raises it above the other
+        # apps' windows; SnapSolve's widgets are always-on-top, so they stay
+        # above it and the tests can still click them. (It used to stay on the
+        # bottom and rely on Win+D, but any window that came back afterwards,
+        # such as a chat app, covered the question and was captured instead.)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
 
         # 2. Set background to black
         self.setStyleSheet("background-color: black;")
@@ -59,6 +59,8 @@ def main():
 
     # Show fullscreen
     window.showFullScreen()
+    window.raise_()
+    window.activateWindow()
 
     sys.exit(app.exec())
 

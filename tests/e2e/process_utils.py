@@ -1,8 +1,13 @@
 import os
+import re
 import subprocess
 import sys
 import threading
+import time
 from typing import TextIO, cast
+
+# Colour codes loguru adds around console lines.
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def show_test_ui(ui_data):
@@ -12,7 +17,8 @@ def show_test_ui(ui_data):
 
     print("Launching the UI script...")
 
-    command = [sys.executable, "display_ui.py", "--data", json_data]
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "display_ui.py")
+    command = [sys.executable, script, "--data", json_data]
     return subprocess.Popen(command)
 
 
@@ -49,14 +55,14 @@ def cleanup(main_app, service_process):
         print("Service process safely closed.")
 
 
-def launch_service(service_script_path, working_dir):
+def launch_service(service_script_path, working_dir, python=sys.executable):
     print(f"Launching '{service_script_path}' in the background...")
     try:
         if not os.path.exists(working_dir):
             print(f"Error: The directory '{working_dir}' does not exist.")
             return None
 
-        command_list = [sys.executable, service_script_path]
+        command_list = [python, service_script_path]
 
         env = os.environ.copy()
         env["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
@@ -88,14 +94,21 @@ def launch_service(service_script_path, working_dir):
         return None
 
 
-def launch_app(main_script_path, main_script_args, working_dir):
+def launch_app(
+    main_script_path,
+    main_script_args,
+    working_dir,
+    python=sys.executable,
+    ready_line="Ready.",
+    timeout=180,
+):
     print(f"Launching '{main_script_path}' in the background...")
     try:
         if not os.path.exists(working_dir):
             print(f"Error: The directory '{working_dir}' does not exist.")
             return None
 
-        command_list = [sys.executable, main_script_path, *main_script_args]
+        command_list = [python, main_script_path, *main_script_args]
 
         launched_process = subprocess.Popen(
             command_list,
@@ -106,7 +119,8 @@ def launch_app(main_script_path, main_script_args, working_dir):
             encoding="utf-8",
             bufsize=1,
         )
-        print("Second script launched. Waiting for initialization...")
+        print(f"App launched. Waiting up to {timeout}s for '{ready_line}'...")
+        started = time.perf_counter()
 
         is_initialized = threading.Event()
 
@@ -116,13 +130,13 @@ def launch_app(main_script_path, main_script_args, working_dir):
         def read_output():
             for line in iter(stdout.readline, ""):
                 print(line, end="")
-                if "Initialization done." in line:
+                if _ANSI.sub("", line).rstrip().endswith(ready_line):
                     is_initialized.set()
 
         threading.Thread(target=read_output, daemon=True).start()
 
-        if is_initialized.wait(timeout=30):
-            print("App is fully loaded.")
+        if is_initialized.wait(timeout=timeout):
+            print(f"App is ready after {time.perf_counter() - started:.1f}s.")
             return launched_process
         else:
             print("Error: App initialization timed out.")

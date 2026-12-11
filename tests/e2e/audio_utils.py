@@ -64,14 +64,12 @@ def record_audio_in_background(stop_event, audio_queue, device_index):
         print(f"[Recorder] Error during background recording setup or execution: {e}")
 
 
-def speak(text: str, output_device: str):
+def speak(text: str, output_device: str, voice_path: str):
     """
     Synthesizes text to a temporary WAV file and plays it on the specified output device.
-    This implementation mirrors the known-working method from test_sound.py.
+    ``voice_path`` is a Piper .onnx voice (its .onnx.json config beside it).
     """
-    voice = PiperVoice.load(
-        "../en_US-lessac-high.onnx", config_path="../en_US-lessac-high.onnx.json"
-    )
+    voice = PiperVoice.load(voice_path, config_path=voice_path + ".json")
 
     print(f"Synthesizing audio via Piper for text: '{text[:50]}...'")
 
