@@ -60,7 +60,9 @@ def apply_profile_engines(ctx: AppContext, profile: dict, prompts: list[dict]) -
         ctx.llm_engine, ctx.fallback_llm_engine = llm, fallback
         ctx.correction_engine = correction
 
-        from core.sources import get_active_source_instance
+        from core.sources import ScreenshotSource, get_active_source_instance
+
+        ScreenshotSource.read_ui_text = bool(ctx.config.get("read_screen_text", False))
 
         source = get_active_source_instance()
         if hasattr(source, "ocr_engine"):

@@ -919,7 +919,7 @@ class SessionBrowserDialog(QDialog):
 
                                 # Highlight speakers: lines starting with [Speaker]
                                 trans_text = re.sub(
-                                    r"^\[(.*?)\]",
+                                    r"^\[(.*?)]",
                                     r'<span style="color:#98c379;font-weight:bold;">[\1]</span>',
                                     html.escape(trans_text),
                                     flags=re.MULTILINE,

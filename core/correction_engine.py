@@ -243,9 +243,10 @@ class CorrectionEngine:
                     ctype,
                     transcript_block[:100],
                 )
-                raw_response = self.llm_engine.process_text(
+                # generate(): redaction (core/privacy.py) and error answers
+                # raised as LLMError, which the handler below logs.
+                raw_response = self.llm_engine.generate(
                     full_prompt,
-                    status_callback=None,
                     enable_chat_sessions=False,
                     sink=_NullSink(),
                     is_main=True,

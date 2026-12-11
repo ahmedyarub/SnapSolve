@@ -7,7 +7,7 @@ import urllib.request
 
 from core.sinks.base import Sink
 
-from .base import LLMEngine
+from .base import LLMEngine, is_local_url
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,10 @@ class OllamaEngine(LLMEngine):
         self.timeout = timeout
         if status_callback:
             status_callback("Ollama engine initialized")
+
+    @property
+    def sends_data_offsite(self) -> bool:
+        return not is_local_url(self.ollama_url)
 
     def is_available(self) -> tuple[bool, str]:
         """Check if the Ollama API server is reachable."""

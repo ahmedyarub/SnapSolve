@@ -1,3 +1,4 @@
+import logging
 import os
 import tempfile
 import threading
@@ -9,8 +10,14 @@ from .ocr.base import OCREngine
 
 CAPTURE_CANCELLED_MSG = "Capture cancelled."
 
+logger = logging.getLogger(__name__)
+
 
 class ScreenshotSource(ImageSource):
+    # Try the apps' own text (core/sources/ui_text.py) before OCR. Set from the
+    # read_screen_text setting by app.profiles.apply_profile_engines.
+    read_ui_text = False
+
     def __init__(self, ocr_engine: OCREngine = None):
         self.ocr_engine = ocr_engine
         self.temp_files = []
@@ -51,6 +58,14 @@ class ScreenshotSource(ImageSource):
     ) -> str:
         if cancel_event and cancel_event.is_set():
             raise ValueError(CAPTURE_CANCELLED_MSG)
+
+        if self.read_ui_text and coords and len(coords) == 4:
+            from .ui_text import read_region
+
+            text = read_region(tuple(coords), cancel_event)
+            if text:
+                return text
+            logger.info("Too little UI text in the region; using OCR")
 
         if not self.ocr_engine or self.ocr_engine.__class__.__name__ == "NoOCREngine":
             raise ValueError(

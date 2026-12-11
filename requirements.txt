@@ -13,6 +13,8 @@ PyQt6
 PyQt6-WebEngine
 piper-tts
 pyautogui
+# Reads on-screen text through Windows UI Automation before falling back to OCR.
+uiautomation; sys_platform == "win32"
 pyperclip
 speechrecognition
 pyaudio

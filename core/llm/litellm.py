@@ -21,6 +21,19 @@ class LiteLLMEngine(LLMEngine):
         super().__init__(model, session_manager=session_manager)
         self.config = config
 
+    @property
+    def sends_data_offsite(self) -> bool:
+        # LiteLLM's Ollama route uses OLLAMA_API_BASE, else the local server.
+        if self._provider() in ("ollama", "ollama_chat"):
+            import os
+
+            from .base import is_local_url
+
+            return not is_local_url(
+                os.environ.get("OLLAMA_API_BASE", "http://localhost:11434")
+            )
+        return True
+
     def _provider(self) -> str:
         return self.model.split("/", 1)[0] if "/" in self.model else "openai"
 

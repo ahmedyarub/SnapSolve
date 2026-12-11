@@ -230,6 +230,13 @@ def _get_default_config():
         # Describe each new screenshot with a vision model so search can find it
         # (core/screenshot_descriptions.py). Claude Haiku via the subscription.
         "describe_screenshots": False,
+        # Replace e-mails, phone and card numbers, IBANs and these names with
+        # placeholders before prompts go to a cloud model (core/privacy.py).
+        "redact_personal_data": False,
+        # Read the captured region's text from the apps (Windows UI
+        # Automation) and use OCR only when they expose too little.
+        "read_screen_text": False,
+        "redact_names": [],
         "screenshot_description_engine": "claude-code",
         "screenshot_description_model": "claude-haiku-5-5",
         "track_active_window": True,

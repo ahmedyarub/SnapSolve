@@ -1,4 +1,5 @@
 import abc
+import logging
 import threading
 
 from core.llm.errors import LLMError, is_error_text
@@ -10,11 +11,30 @@ DEFAULT_HISTORY_MAX_CHARS = 24_000
 
 CANCELLED = "Cancelled"
 
+logger = logging.getLogger(__name__)
+
+
+def is_local_url(url: str) -> bool:
+    """True for a URL on this computer (localhost, 127.x, ::1)."""
+    from urllib.parse import urlparse
+
+    host = (urlparse(url).hostname or "").lower()
+    return host in ("localhost", "::1") or host.startswith("127.")
+
 
 class LLMEngine(abc.ABC):
+    # Set by app.engine_init.create_llm_engine when personal data must be
+    # redacted for this engine (core/privacy.py).
+    redactor = None
+
     def __init__(self, model: str, session_manager=None):
         self.session_manager = session_manager
         self.model = model
+
+    @property
+    def sends_data_offsite(self) -> bool:
+        """True when prompts leave this computer (redaction applies)."""
+        return True
 
     @property
     @abc.abstractmethod
@@ -80,7 +100,23 @@ class LLMEngine(abc.ABC):
         Raises :class:`LLMError` on failure, including failures an engine
         reports as an ``"Error..."`` string. Returns ``"Cancelled"`` when
         ``cancel_event`` stopped the call.
+
+        With a :attr:`redactor`, personal data in the prompt (and the history,
+        see :meth:`history_turns`) is replaced by placeholders, and the answer,
+        streamed and returned, has the real values put back.
         """
+        redactor = self.redactor
+        restoring = None
+        if redactor:
+            from core.privacy import RestoringSink
+
+            prompt = redactor.redact(prompt)
+            if sink is not None:
+                sink = restoring = RestoringSink(sink, redactor)
+            if image_path:
+                logger.warning(
+                    "Redaction is on, but the image goes to %s as it is", self.model
+                )
         try:
             if image_path:
                 result = self.process_image(
@@ -105,9 +141,12 @@ class LLMEngine(abc.ABC):
             raise
         except Exception as e:
             raise LLMError(f"{type(self).__name__}: {e}") from e
+        finally:
+            if restoring:
+                restoring.flush()
         if is_error_text(result):
             raise LLMError(result)
-        return result
+        return redactor.restore(result) if redactor else result
 
     # ------------------------------------------------------------------ #
     #  Chat history
@@ -147,6 +186,9 @@ class LLMEngine(abc.ABC):
             used += len(user) + len(assistant)
             if used > max_chars and turns:
                 break
+            if self.redactor:
+                user = self.redactor.redact(user)
+                assistant = self.redactor.redact(assistant)
             turns.append((user, assistant))
         turns.reverse()
         return turns
@@ -175,4 +217,4 @@ class LLMEngine(abc.ABC):
         return history_text + "Current request:\n" + prompt
 
 
-__all__ = ["CANCELLED", "LLMEngine", "LLMError"]
+__all__ = ["CANCELLED", "LLMEngine", "LLMError", "is_local_url"]

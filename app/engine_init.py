@@ -102,7 +102,12 @@ def create_llm_engine(llm_type: str, model: str, config: dict, session_manager):
         raise ValueError(
             f"Unknown llm_engine '{llm_type}' (use one of {sorted(LLM_ENGINE_TYPES)})"
         )
-    return factory(model, config, session_manager)
+    engine = factory(model, config, session_manager)
+    if engine.sends_data_offsite:
+        from core.privacy import redactor_for
+
+        engine.redactor = redactor_for(config)
+    return engine
 
 
 def build_llm_engines(profile: dict, config: dict, manager):
