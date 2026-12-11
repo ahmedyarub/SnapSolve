@@ -235,7 +235,6 @@ def _get_default_config():
         "redact_personal_data": False,
         # Read the captured region's text from the apps (Windows UI
         # Automation) and use OCR only when they expose too little.
-        "read_screen_text": False,
         "redact_names": [],
         "screenshot_description_engine": "claude-code",
         "screenshot_description_model": "claude-haiku-5-5",

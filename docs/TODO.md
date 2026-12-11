@@ -70,8 +70,6 @@ Features identified from a deep comparison with [Screenpipe](https://github.com/
 - [ ] **SDK for Integrations** `[Screenpipe]`: Provide a lightweight Python SDK or documented API contract that allows developers to build custom tools on top of SnapSolve's capture and session data.
 
 ### Capture & Context
-- [x] **Accessibility Tree Capture** `[Screenpipe]`: UI Automation text of the captured region, visible elements only, with OCR as the fallback (`core/sources/ui_text.py`, setting `read_screen_text`).
-- [ ] **Accessibility Tree Capture, Chromium documents**: Read Chrome/Electron page text through the TextPattern visible ranges, which hit-testing cannot verify element by element today.
 - [x] **App & Window Name Tracking** `[Screenpipe]`: Record the active application name and window title alongside each capture. Useful for session review, filtering, and analytics.
 - [ ] **Browser URL Tracking** `[Screenpipe]`: Capture the current browser URL when performing screen capture from a browser window. Enables linking captures back to source pages.
 - [x] **Session-Scoped Periodic Screenshots** `[Screenpipe]`: During active sessions, capture periodic full-screen screenshots (configurable interval, e.g., every 10–30 seconds) with optional keyboard/mouse activity triggers. Store in a `screenshots/` subfolder within the active session folder (`sessions/<uuid>/screenshots/`) with filenames including the date and time (e.g., `2026-06-06_10-30-15.png`). Configurable via config UI, CLI, control panel, and Android app.

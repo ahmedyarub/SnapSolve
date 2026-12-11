@@ -316,7 +316,6 @@ class ConfigUI(QDialog):
         )
         self.track_active_window = QCheckBox("Track Active Window with Screenshots")
         self.describe_screenshots = QCheckBox("Describe New Screenshots for Search")
-        self.read_screen_text = QCheckBox("Read Text from Apps Before OCR")
         self.redact_personal_data = QCheckBox("Hide Personal Data from Cloud Models")
         self.redact_names = QLineEdit(", ".join(self.config.get("redact_names", [])))
 
@@ -615,14 +614,6 @@ class ConfigUI(QDialog):
             "• Linux: not supported (no universal X11/Wayland API)"
         )
         layout.addRow("Screen Capture:", self.hide_from_capture)
-        self.read_screen_text.setChecked(self.config.get("read_screen_text", False))
-        self.read_screen_text.setToolTip(
-            "Take the captured region's text straight from the apps (Windows UI\n"
-            "Automation): exact, no OCR errors, no GPU. Apps that draw their own\n"
-            "pixels (games, remote desktops, pictures) fall back to the OCR engine.\n"
-            "Password fields are never read."
-        )
-        layout.addRow("Screen Text:", self.read_screen_text)
 
         # IDE Paths
         pycharm_layout = QHBoxLayout()
@@ -727,7 +718,7 @@ class ConfigUI(QDialog):
         layout.addRow("Names to Hide:", self.redact_names)
 
         # Mark advanced rows (0-indexed row numbers within this tab's QFormLayout)
-        for row_idx in [2, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20]:
+        for row_idx in [2, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19]:
             self._advanced_rows.append((layout, row_idx))
 
     def setup_audio_tab(self):
@@ -2034,7 +2025,6 @@ class ConfigUI(QDialog):
 
         self.config["track_active_window"] = self.track_active_window.isChecked()
         self.config["describe_screenshots"] = self.describe_screenshots.isChecked()
-        self.config["read_screen_text"] = self.read_screen_text.isChecked()
         self.config["redact_personal_data"] = self.redact_personal_data.isChecked()
         self.config["redact_names"] = [
             n.strip() for n in self.redact_names.text().split(",") if n.strip()
