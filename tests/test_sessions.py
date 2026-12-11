@@ -1,6 +1,7 @@
 """Session storage: concurrent writers must not lose each other's changes."""
 
 import threading
+import time
 
 import numpy as np
 import pytest
@@ -289,3 +290,30 @@ def test_semantic_search_skips_chunks_of_another_model(monkeypatch):
     )
     assert response.status_code == 200
     assert [r["text"] for r in response.json()["data"]] == ["hello"]
+
+
+def test_auto_reindex_covers_unindexed_and_other_model_sessions(monkeypatch):
+    import core.llm.embeddings as emb
+
+    engine = _FakeEngine()
+    monkeypatch.setattr(emb, "get_embedding_engine", lambda cfg: engine)
+    _session_with_prompt("never")
+    _session_with_prompt("current")
+    _session_with_prompt("other")
+    store.update_session("empty", lambda d: None)
+    index.index_session_sync({}, "current")
+    store.atomic_json_write(
+        store.session_embeddings_path("other"),
+        [{"type": "prompt", "index": 0, "text": "hello", "embedding": [0.5] * 384}],
+    )
+
+    assert sorted(index.sessions_needing_index("fake/test")) == ["never", "other"]
+
+    assert index.start_auto_reindex({})
+    deadline = time.monotonic() + 10
+    while index.reindex_progress() is not None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert index.reindex_progress() is None
+    assert index.sessions_needing_index("fake/test") == []
+    models = {index.chunk_model(c) for c in index.get_all_embeddings()}
+    assert models == {"fake/test"}

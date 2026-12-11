@@ -45,6 +45,18 @@ logger = logging.getLogger(__name__)
 _PANE_HEADER_HEIGHT = 28
 
 
+def _screenshot_time(filename: str) -> float | None:
+    """When a periodic screenshot was taken, from its ``<stamp>.png`` name."""
+    from datetime import datetime
+
+    from core.periodic_screenshots import DATE_FORMAT
+
+    try:
+        return datetime.strptime(filename.rsplit(".", 1)[0], DATE_FORMAT).timestamp()
+    except ValueError:
+        return None
+
+
 class _CollapsiblePane(QWidget):
     """A widget with a header bar and a collapsible content area.
 
@@ -204,6 +216,7 @@ class SessionBrowserDialog(QDialog):
             "response": True,
             "transcription": True,
             "app_name": True,
+            "screenshot": True,
             "summary": True,
             "tag": True,
         }
@@ -376,6 +389,18 @@ class SessionBrowserDialog(QDialog):
         )
         bottom_layout.addWidget(self.status_bar, stretch=1)
 
+        # Progress of the automatic re-index (core.sessions.index).
+        self._reindex_label = QLabel()
+        self._reindex_label.setStyleSheet("color: #e5c07b; background: transparent;")
+        self._reindex_label.hide()
+        self.status_bar.addPermanentWidget(self._reindex_label)
+        self._reindex_was_running = False
+        self._reindex_timer = QTimer(self)
+        self._reindex_timer.setInterval(1000)
+        self._reindex_timer.timeout.connect(self._show_reindex_progress)
+        self._reindex_timer.start()
+        self._show_reindex_progress()
+
         self.btn_webhook = QPushButton("🚀 Trigger Webhook")
         self.btn_webhook.setStyleSheet("""
             QPushButton {
@@ -431,6 +456,7 @@ class SessionBrowserDialog(QDialog):
             ("response", "Search Responses"),
             ("transcription", "Search Transcriptions"),
             ("app_name", "Search App Names"),
+            ("screenshot", "Search Screenshot Descriptions"),
             ("summary", "Search Summaries"),
             ("tag", "Search Tags"),
         ]:
@@ -589,6 +615,30 @@ class SessionBrowserDialog(QDialog):
             }
         """)
 
+    def _show_reindex_progress(self) -> None:
+        from core.screenshot_descriptions import description_progress
+        from core.sessions.index import reindex_progress
+
+        progress = reindex_progress()
+        described = description_progress()
+        if progress or described:
+            parts = []
+            if progress and progress[1]:
+                parts.append(
+                    f"Indexing sessions for search: {progress[0]}/{progress[1]}"
+                )
+            if described:
+                parts.append(f"Describing screenshots: {described[0]}/{described[1]}")
+            self._reindex_label.setText("   ".join(parts))
+            self._reindex_label.setVisible(bool(parts))
+            self._reindex_was_running = True
+        elif self._reindex_was_running:
+            # Finished: search results may now include more sessions.
+            self._reindex_was_running = False
+            self._reindex_label.hide()
+            if self.filter_input.text().strip():
+                self._apply_filter(self.filter_input.text())
+
     # ------------------------------------------------------------------ #
     #  Data loading
     # ------------------------------------------------------------------ #
@@ -738,6 +788,10 @@ class SessionBrowserDialog(QDialog):
                         and self.timeline
                     ):
                         self.timeline.navigate_to_interaction(idx)
+                    elif mtype == "screenshot" and self.timeline:
+                        taken = _screenshot_time(match_data.get("file", ""))
+                        if taken is not None:
+                            self.timeline.navigate_to_time(taken)
                     break
         self._update_search_navigation()
 

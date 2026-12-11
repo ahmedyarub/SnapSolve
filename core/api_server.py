@@ -313,9 +313,10 @@ def search_sessions(
     if other_model:
         logger.warning(
             "Semantic search skipped %d chunks indexed with another embedding model; "
-            "re-index the sessions in Settings to include them.",
+            "re-indexing them in the background.",
             other_model,
         )
+        index.start_auto_reindex(_app_config)
     if not filtered_chunks:
         return {"data": [], "total": 0}
 

@@ -50,6 +50,7 @@ from app.profiles import (
     find_profile,
     prompt_text_for,
     publish_profiles,
+    show_profile_status,
     switch_profile,
 )
 from app.tray import setup_tray_or_console_mode
@@ -74,6 +75,7 @@ from core.output import (
 )
 from core.remote_auth import generate_api_key
 from core.session_manager import SessionManager
+from core.sessions.index import start_auto_reindex
 from core.sources import (
     ScreenshotSource,
     SoundSource,
@@ -211,7 +213,9 @@ def reload_active_profile(ctx: AppContext) -> None:
             return
         publish_profiles(ctx)
         set_chat_sessions_btn_state(ctx.profile.get("enable_chat_sessions", True))
-        show_status(ctx.config, "Settings applied", auto_close=2500)
+        show_profile_status(ctx, "Settings applied")
+        # The embedding engine may have changed: index what search can't use.
+        start_auto_reindex(ctx.config)
 
     threading.Thread(target=work, daemon=True, name="reload-profile").start()
 
@@ -316,9 +320,8 @@ def _load_engines_in_background(ctx: AppContext) -> None:
         ctx.ready.set()
         warm_up_llms(ctx.config, ctx.llm_engine, ctx.fallback_llm_engine)
         logger.info("Ready.")
-        show_status(
-            ctx.config, f"Ready ({ctx.profile.get('name', '')})", auto_close=2500
-        )
+        start_auto_reindex(ctx.config)
+        show_profile_status(ctx, f"Ready ({ctx.profile.get('name', '')})")
 
     threading.Thread(target=work, daemon=True, name="engine-init").start()
 

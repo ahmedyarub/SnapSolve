@@ -1,12 +1,17 @@
 """Configuration layering, request claiming, profile validation and hotkeys."""
 
+import datetime
 import json
 import threading
 
 import pytest
 
 import config.settings as settings
-from app.config_validation import profile_problems
+from app.config_validation import (
+    profile_problems,
+    profile_warnings,
+    retirement_note,
+)
 from app.context import AppContext, model_or_none
 
 
@@ -157,3 +162,55 @@ def test_every_configured_hotkey_action_has_a_handler():
 
     for name, handler in actions.items():
         assert not inspect.signature(handler).parameters, name
+
+
+TODAY = datetime.date(2026, 12, 11)
+
+
+@pytest.mark.parametrize(
+    ("retires", "note"),
+    [
+        (None, ""),
+        ("2027-06-01", ""),  # far off
+        ("2027-01-05", "retires on 2027-01-05"),  # within 30 days
+        ("2026-12-11", "retired on 2026-12-11"),
+        ("2026-01-14", "retired on 2026-01-14"),
+        ("not a date", ""),
+    ],
+)
+def test_retirement_note(retires, note):
+    entry = {"id": "m", "name": "M"} | ({"retires": retires} if retires else {})
+    assert retirement_note(entry, TODAY) == note
+
+
+def test_profile_warnings_cover_main_fallback_and_correction_models():
+    models = {
+        "google-genai": [
+            {"id": "old", "retires": "2026-12-01"},
+            {"id": "soon", "retires": "2026-12-20"},
+            {"id": "fine"},
+        ],
+        "claude-code": [{"id": "claude-opus-5-5"}],
+    }
+    profile = {
+        "llm_engine": "google-genai",
+        "model": "old",
+        "fallback_model": "claude-opus-5-5",
+        "fallback_llm_engine": "claude-code",
+        "correction_model": "soon",
+    }
+    warnings = profile_warnings(profile, models, TODAY)
+    assert len(warnings) == 2
+    assert "Model 'old' retired on 2026-12-01" in warnings[0]
+    assert "Correction model 'soon' retires on 2026-12-20" in warnings[1]
+    healthy = {**profile, "model": "fine", "correction_model": "None"}
+    assert profile_warnings(healthy, models, TODAY) == []
+
+
+def test_registry_has_valid_retirement_dates():
+    from app.config_validation import load_models_data, retirement_date
+
+    for engine, models in load_models_data().items():
+        for m in models:
+            if "retires" in m:
+                assert retirement_date(m), f"{engine}/{m['id']}: {m['retires']}"

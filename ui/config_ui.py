@@ -48,6 +48,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from app.config_validation import retirement_note
 from config.settings import get_audio_devices
 
 
@@ -65,6 +66,12 @@ def load_json(path, default):
 from core.languages import TRANSCRIPTION_LANGUAGES  # noqa: E402
 
 logger = logging.getLogger(__name__)
+
+
+def _model_label(model: dict) -> str:
+    """The model's name, flagged when it is retired or retires soon."""
+    note = retirement_note(model)
+    return f"{model['name']} ({note})" if note else model["name"]
 
 
 class RefreshableComboBox(QComboBox):
@@ -305,6 +312,7 @@ class ConfigUI(QDialog):
             str(self.config.get("periodic_screenshots_activity_min_delay", 5))
         )
         self.track_active_window = QCheckBox("Track Active Window with Screenshots")
+        self.describe_screenshots = QCheckBox("Describe New Screenshots for Search")
 
         self.embedding_engine_combo = QComboBox()
         self.embedding_engine_combo.addItem("Local (sentence-transformers)", "local")
@@ -660,6 +668,17 @@ class ConfigUI(QDialog):
         )
         layout.addRow("Window Tracking:", self.track_active_window)
 
+        self.describe_screenshots.setChecked(
+            self.config.get("describe_screenshots", False)
+        )
+        self.describe_screenshots.setToolTip(
+            "Send each new periodic screenshot to a vision model for a short\n"
+            "description that session search can find (one model call each).\n"
+            f"Model: {self.config.get('screenshot_description_model', 'claude-haiku-5-5')}"
+            f" ({self.config.get('screenshot_description_engine', 'claude-code')})."
+        )
+        layout.addRow("Screenshot Search:", self.describe_screenshots)
+
         # Semantic Search
         layout.addRow(QLabel("<b>Semantic Search</b>"))
         current_engine = self.config.get("embedding_engine", "local")
@@ -670,10 +689,15 @@ class ConfigUI(QDialog):
 
         reindex_btn = QPushButton("Re-index All Sessions")
         reindex_btn.clicked.connect(self.reindex_all_sessions)
-        layout.addRow("Index:", reindex_btn)
+        describe_btn = QPushButton("Describe Existing Screenshots")
+        describe_btn.clicked.connect(self.describe_existing_screenshots)
+        index_buttons = QHBoxLayout()
+        index_buttons.addWidget(reindex_btn)
+        index_buttons.addWidget(describe_btn)
+        layout.addRow("Index:", index_buttons)
 
         # Mark advanced rows (0-indexed row numbers within this tab's QFormLayout)
-        for row_idx in [2, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18]:
+        for row_idx in [2, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19]:
             self._advanced_rows.append((layout, row_idx))
 
     def setup_audio_tab(self):
@@ -1309,14 +1333,15 @@ class ConfigUI(QDialog):
 
         models = self.models_data.get(engine, [])
         for m in models:
-            self.prof_model.addItem(m["name"], m["id"])
-            self.prof_fallback_model.addItem(m["name"], m["id"])
+            label = _model_label(m)
+            self.prof_model.addItem(label, m["id"])
+            self.prof_fallback_model.addItem(label, m["id"])
 
         # Populate correction model dropdown
         self.prof_correction_model.clear()
         self.prof_correction_model.addItem("None (use main model)", "None")
         for m in models:
-            self.prof_correction_model.addItem(m["name"], m["id"])
+            self.prof_correction_model.addItem(_model_label(m), m["id"])
 
         # Try to restore previous selection if valid
         if hasattr(self, "_current_profile_data"):
@@ -1978,6 +2003,7 @@ class ConfigUI(QDialog):
             self.config["periodic_screenshots_activity_min_delay"] = 5
 
         self.config["track_active_window"] = self.track_active_window.isChecked()
+        self.config["describe_screenshots"] = self.describe_screenshots.isChecked()
         self.config["embedding_engine"] = self.embedding_engine_combo.currentData()
 
         # Logging
@@ -2111,6 +2137,32 @@ class ConfigUI(QDialog):
 
             progress.show()
             threading.Thread(target=work, daemon=True, name="reindex-all").start()
+
+    def describe_existing_screenshots(self):
+        """Queue every screenshot without a description (runs in the background)."""
+        from core import screenshot_descriptions
+        from core.sessions import store
+
+        session_ids = [s["id"] for s in store.list_sessions_unfiltered()]
+        pending = sum(
+            len(screenshot_descriptions.undescribed_screenshots(sid))
+            for sid in session_ids
+        )
+        if not pending:
+            QMessageBox.information(
+                self, "Screenshots", "Every screenshot already has a description."
+            )
+            return
+        model = self.config.get("screenshot_description_model", "claude-haiku-5-5")
+        reply = QMessageBox.question(
+            self,
+            "Describe Existing Screenshots",
+            f"{pending} screenshots have no description. Describing them makes "
+            f"{pending} calls to {model}, in the background. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            screenshot_descriptions.describe_all_existing(self.config, session_ids)
 
 
 def open_config_ui(config_path, models_path, profiles_path, prompts_path):

@@ -4,6 +4,10 @@ Each session's chunks and their embeddings live in ``sessions/<id>/embeddings.js
 Indexing runs in the background; requests for a session that is already being
 indexed are merged into one more pass, so a burst of interactions costs at most
 two passes instead of one thread each.
+
+At startup, and after the settings change, :func:`start_auto_reindex` indexes the
+sessions search cannot use: those never indexed, and those embedded by another
+model than the configured one (vectors of different models cannot be compared).
 """
 
 import json
@@ -15,6 +19,7 @@ from typing import Any
 from core.sessions.store import (
     SESSIONS_DIR,
     atomic_json_write,
+    list_sessions_unfiltered,
     read_session,
     session_embeddings_path,
     session_screenshots_dir,
@@ -24,7 +29,7 @@ from core.sessions.store import (
 logger = logging.getLogger(__name__)
 
 SEARCHABLE_TYPES = frozenset(
-    {"prompt", "response", "transcription", "app_name", "summary", "tag"}
+    {"prompt", "response", "transcription", "app_name", "screenshot", "summary", "tag"}
 )
 
 _state_guard = threading.Lock()
@@ -61,9 +66,8 @@ def _collect_chunks(session_id: str, data: dict[str, Any]) -> list[dict[str, Any
 
     screenshots_dir = session_screenshots_dir(session_id)
     if os.path.isdir(screenshots_dir):
-        for fname in os.listdir(screenshots_dir):
-            if not fname.endswith(".json"):
-                continue
+        sidecars = sorted(f for f in os.listdir(screenshots_dir) if f.endswith(".json"))
+        for position, fname in enumerate(sidecars):
             try:
                 with open(os.path.join(screenshots_dir, fname), encoding="utf-8") as sf:
                     sidecar = json.load(sf)
@@ -79,6 +83,17 @@ def _collect_chunks(session_id: str, data: dict[str, Any]) -> list[dict[str, Any
             )
             if text:
                 chunks.append({"type": "app_name", "index": 0, "text": text})
+            # Written by core.screenshot_descriptions when that is enabled.
+            description = (sidecar.get("description") or "").strip()
+            if description:
+                chunks.append(
+                    {
+                        "type": "screenshot",
+                        "index": position,
+                        "text": description,
+                        "file": fname[: -len(".json")] + ".png",
+                    }
+                )
 
     tags = data.get("tags", [])
     if tags:
@@ -232,3 +247,81 @@ def get_all_embeddings() -> list[dict[str, Any]]:
         if os.path.isfile(path):
             all_chunks.extend(_load_index(entry, path))
     return all_chunks
+
+
+# ---------------------------------------------------------------------------
+# Automatic re-index
+# ---------------------------------------------------------------------------
+_reindex_guard = threading.Lock()
+_reindex_running = False
+_reindex_done = 0
+_reindex_total = 0
+
+
+def _needs_index(session_id: str, model_id: str) -> bool:
+    path = session_embeddings_path(session_id)
+    if os.path.isfile(path):
+        chunks = _load_index(session_id, path)
+        return any(
+            chunk_model(c) != model_id or not _usable(c.get("embedding"))
+            for c in chunks
+        )
+    data = read_session(session_id)
+    return bool(data and _collect_chunks(session_id, data))
+
+
+def sessions_needing_index(model_id: str) -> list[str]:
+    """Sessions with content whose index is missing or made by another model."""
+    return [
+        meta["id"]
+        for meta in list_sessions_unfiltered()
+        if _needs_index(meta["id"], model_id)
+    ]
+
+
+def reindex_progress() -> tuple[int, int] | None:
+    """``(done, total)`` while an automatic re-index runs, else None."""
+    with _reindex_guard:
+        return (_reindex_done, _reindex_total) if _reindex_running else None
+
+
+def _reindex_worker(config: dict) -> None:
+    global _reindex_running, _reindex_done, _reindex_total
+    from core.llm.embeddings import get_embedding_engine
+
+    try:
+        model_id = get_embedding_engine(config).model_id
+        stale = sessions_needing_index(model_id)
+        if stale:
+            logger.info("Re-indexing %d session(s) for %s", len(stale), model_id)
+        with _reindex_guard:
+            _reindex_total = len(stale)
+        for session_id in stale:
+            try:
+                index_session_sync(config, session_id)
+            except Exception:
+                logger.exception("Re-indexing session %s failed", session_id)
+            with _reindex_guard:
+                _reindex_done += 1
+        if stale:
+            logger.info("Re-indexed %d session(s)", len(stale))
+    except Exception:
+        logger.exception("Automatic re-index failed")
+    finally:
+        with _reindex_guard:
+            _reindex_running = False
+
+
+def start_auto_reindex(config: dict) -> bool:
+    """Index, in the background, every session search cannot use with the
+    configured embedding engine. False when a run is already going."""
+    global _reindex_running, _reindex_done, _reindex_total
+    with _reindex_guard:
+        if _reindex_running:
+            return False
+        _reindex_running = True
+        _reindex_done = _reindex_total = 0
+    threading.Thread(
+        target=_reindex_worker, args=(config,), daemon=True, name="auto-reindex"
+    ).start()
+    return True

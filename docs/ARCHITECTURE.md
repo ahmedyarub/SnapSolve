@@ -153,7 +153,7 @@ The Sink layer is responsible for taking the generated text and presenting it to
     *   `config.json` / `config.sample.json`: Active and sample configuration.
     *   `profiles.json`: Named profiles with engine, model, OCR, and prompt settings.
     *   `prompts.json`: System prompt definitions.
-    *   `llm_models.json`: Model registry with capabilities (supports_ocr flags).
+    *   `llm_models.json`: Model registry with capabilities (`supports_ocr`) and announced shutdown dates (`retires`).
 *   `services/`: External services.
     *   `ocr_service.py`: FastAPI microservice for remote PaddleOCR.
     *   `whisperlive/`: Git submodule — WhisperLive real-time transcription server.

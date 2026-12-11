@@ -54,6 +54,23 @@ For details on streaming screen and audio from a remote device, see [REMOTE_CAPT
    ```
    Run it again after any package upgrade. To move a GPU package to a new version, change its pin in
    `constraints-gpu.txt`, reinstall, and commit the pin only if this check passes.
+5. Check that every model in `config/llm_models.json` answers (add `--engine claude-code` to check one engine):
+   ```powershell
+   python scripts/check_models.py
+   ```
+   Each model is reported as `OK`, `FAIL` (with the provider's error), or `SKIP` when its CLI, local service
+   or API key is missing. Run it after an upgrade and when a provider announces retirements.
+
+### Model retirements
+
+Providers shut models down on announced dates, after which every request to them fails. A model entry in
+`config/llm_models.json` can carry a `"retires": "YYYY-MM-DD"` date, copied from the provider's deprecation
+page ([Anthropic](https://platform.claude.com/docs/en/about-claude/model-deprecations),
+[Google](https://ai.google.dev/gemini-api/docs/deprecations),
+[OpenAI](https://developers.openai.com/api/docs/deprecations),
+[Groq](https://console.groq.com/docs/deprecations)). From 30 days before that date, Settings marks the model
+"retires on …", and the "Ready" popup lists every model of the active profile (main, fallback, correction)
+that retires soon or has retired. Pick a replacement in Settings before the date.
 
 ### Default: Claude with your Claude subscription
 

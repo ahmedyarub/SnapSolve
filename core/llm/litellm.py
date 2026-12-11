@@ -21,10 +21,27 @@ class LiteLLMEngine(LLMEngine):
         super().__init__(model, session_manager=session_manager)
         self.config = config
 
+    def _provider(self) -> str:
+        return self.model.split("/", 1)[0] if "/" in self.model else "openai"
+
     def _api_key(self) -> str | None:
-        provider = self.model.split("/", 1)[0] if "/" in self.model else "openai"
-        key = self.config.get(_KEY_FOR_PROVIDER.get(provider, ""), "")
+        key = self.config.get(_KEY_FOR_PROVIDER.get(self._provider(), ""), "")
         return key or None  # None lets LiteLLM fall back to its own env lookup
+
+    def is_available(self) -> tuple[bool, str]:
+        """False when a keyed provider has no key in the config or environment."""
+        config_key = _KEY_FOR_PROVIDER.get(self._provider())
+        if config_key is None or self._api_key():
+            return True, ""
+        import litellm
+
+        missing = litellm.validate_environment(self.model)["missing_keys"]
+        if not missing:
+            return True, ""
+        return False, (
+            f"No API key for {self._provider()}: set {config_key} in the config "
+            f"or {' / '.join(missing)} in the environment."
+        )
 
     def warmup(self, status_callback=None) -> bool:
         if status_callback:

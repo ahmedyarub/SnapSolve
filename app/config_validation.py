@@ -1,5 +1,6 @@
 """Profile validation: known engines, and a way to read images (vision model or OCR)."""
 
+import datetime
 import json
 import logging
 import os
@@ -26,6 +27,74 @@ def load_models_data() -> dict:
     except (OSError, json.JSONDecodeError) as e:
         logger.warning("Could not load llm_models.json: %s", e)
         return {}
+
+
+# How long before a model's ``retires`` date the app starts warning about it.
+RETIREMENT_NOTICE_DAYS = 30
+
+
+def model_entry(models_data: dict, engine: str, model_id: str) -> dict | None:
+    """The registry entry for ``model_id`` under ``engine``, or None if unlisted."""
+    return next(
+        (m for m in models_data.get(engine, []) if m.get("id") == model_id), None
+    )
+
+
+def retirement_date(entry: dict | None) -> datetime.date | None:
+    """The model's ``retires`` date (ISO, from llm_models.json), if it has one."""
+    value = (entry or {}).get("retires")
+    if not value:
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        logger.warning("Bad retires date %r for model %s", value, entry.get("id"))
+        return None
+
+
+def retirement_note(entry: dict | None, today: datetime.date | None = None) -> str:
+    """Say when the model retired or soon retires; empty when that is not near."""
+    retires = retirement_date(entry)
+    if retires is None:
+        return ""
+    today = today or datetime.date.today()
+    if retires <= today:
+        return f"retired on {retires.isoformat()}"
+    if (retires - today).days <= RETIREMENT_NOTICE_DAYS:
+        return f"retires on {retires.isoformat()}"
+    return ""
+
+
+def profile_model_slots(profile: dict) -> list[tuple[str, str, str]]:
+    """``(label, engine, model_id)`` for every model the profile uses."""
+    engine = profile.get("llm_engine", DEFAULT_LLM_ENGINE)
+    slots = [("Model", engine, profile.get("model", DEFAULT_MODEL_NAME))]
+    fallback = model_or_none(profile.get("fallback_model"))
+    if fallback:
+        slots.append(("Fallback model", fallback_engine_type(profile), fallback))
+    correction = model_or_none(profile.get("correction_model"))
+    if correction:
+        # The correction model runs on the profile's main engine.
+        slots.append(("Correction model", engine, correction))
+    return slots
+
+
+def profile_warnings(
+    profile: dict,
+    models_data: dict | None = None,
+    today: datetime.date | None = None,
+) -> list[str]:
+    """Models of this profile that are retired or retire soon (they still load)."""
+    if models_data is None:
+        models_data = load_models_data()
+    warnings = []
+    for label, engine, model_id in profile_model_slots(profile):
+        note = retirement_note(model_entry(models_data, engine, model_id), today)
+        if note:
+            warnings.append(
+                f"{label} '{model_id}' {note}. Pick another model in Settings."
+            )
+    return warnings
 
 
 def fallback_engine_type(profile: dict) -> str:

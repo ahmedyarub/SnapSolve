@@ -71,6 +71,12 @@ class GeminiCLIEngine(LLMEngine):
     def __init__(self, model: str, session_manager=None):
         super().__init__(model, session_manager=session_manager)
 
+    def is_available(self) -> tuple[bool, str]:
+        # noinspection PyDeprecation
+        if shutil.which("gemini"):
+            return True, ""
+        return False, "Could not find the Gemini CLI ('gemini') in PATH."
+
     def warmup(self, status_callback=None) -> bool:
         if status_callback:
             status_callback("Warming up Gemini CLI...")

@@ -40,7 +40,8 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
     *   `sinks/`: `PopupSink`, `AudioSink` (Piper TTS), `CompositeSink`.
     *   `sessions/`: `store.py` (paths, legacy migration, `update_session()` — every write is a
         locked read-modify-write, so concurrent writers never lose changes), `timeline.py`,
-        `index.py` (background embedding index, merged re-index requests, cached reads),
+        `index.py` (background embedding index, merged re-index requests, cached reads,
+        `start_auto_reindex` for sessions never indexed or indexed by another model),
         `export.py` (Markdown / JSON). `session_manager.py`: `SessionManager` for the *current*
         session on top of these.
     *   `ui/`: overlay widgets (`PopupWidget`, `PanelWidget`, `TextInputWidget`, `SubtitleWidget`,
@@ -59,7 +60,8 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
     (`_get_default_config()`, the single source of defaults) < `config.json` < command line.
     `save_config()` never writes unchanged command-line overrides; `update_config_file()` sets
     single keys. Values whose type differs from the default's are dropped with a warning.
-    `profiles.json`, `prompts.json`, `llm_models.json` (`supports_ocr` = the model reads images).
+    `profiles.json`, `prompts.json`, `llm_models.json` (`supports_ocr` = the model reads images;
+    `retires` = the provider's announced shutdown date, which drives the retirement warnings).
 5.  **`services/`**: `ocr_service.py` (remote PaddleOCR), `diarization/`, `antigravity/`
     (`127.0.0.1:8200`, `ANTIGRAVITY_HOST` / `ANTIGRAVITY_PORT` override), `mcp_server/`
     (reads sessions through `core.sessions.store`), `whisperlive/` (git submodule; ignore it).
@@ -82,7 +84,9 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
         containers inside (Qodana, SonarQube) stop with it. `verify.ps1` holds it open for the run;
         do the same when using SonarQube from Windows by hand (`wsl -e sleep 3600` in another window).
     *   `check_gpu.py` (GPU stack), `lock_requirements.py` (writes `requirements.lock` from the
-        verified environment), `ci_requirements.py` (the lock without the GPU stack, for CI).
+        verified environment), `ci_requirements.py` (the lock without the GPU stack, for CI),
+        `check_models.py` (a one-line prompt to every registered model; run it after model or
+        library changes).
 9.  **`android_remote_control/`**: Kotlin app. Pairs by scanning the desktop's QR code
     (`snapsolve://pair?host=&port=&key=`), sends the key as `Authorization` on HTTP and on `/ws`.
     Build with JDK 17+ (e.g. `JAVA_HOME=~/.jdks/corretto-21.*`): `gradlew assembleDebug`.

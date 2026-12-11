@@ -60,7 +60,8 @@
     {
       "id": "gemini-3.1-flash-lite",
       "name": "Gemini 3.1 Flash Lite",
-      "supports_ocr": false
+      "supports_ocr": false,
+      "retires": "2027-05-07"
     }
   ],
   "ollama": [
@@ -119,7 +120,8 @@
     {
       "id": "gemini-3.1-flash-lite",
       "name": "Gemini 3.1 Flash Lite",
-      "supports_ocr": false
+      "supports_ocr": false,
+      "retires": "2027-05-07"
     }
   ],
   "antigravity": [
@@ -144,7 +146,7 @@
       "supports_ocr": true
     },
     {
-      "id": "antigravity-preview-05-2026",
+      "id": "antigravity-preview-09-2026",
       "name": "Antigravity Agent Preview",
       "supports_ocr": true
     }

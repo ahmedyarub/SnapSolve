@@ -3,7 +3,7 @@
 import logging
 import threading
 
-from app.config_validation import profile_problems
+from app.config_validation import profile_problems, profile_warnings
 from app.context import DEFAULT_PROMPT_TEXT, AppContext
 from app.engine_init import (
     build_correction_engine,
@@ -110,9 +110,21 @@ def switch_profile(ctx: AppContext, profile_id: str) -> None:
 
         set_chat_sessions_btn_state(ctx.profile.get("enable_chat_sessions", True))
         warm_up_llms(ctx.config, ctx.llm_engine, ctx.fallback_llm_engine)
-        show_status(ctx.config, f"Profile: {name}", auto_close=2500)
+        show_profile_status(ctx, f"Profile: {name}")
 
     threading.Thread(target=work, daemon=True, name="switch-profile").start()
+
+
+def show_profile_status(ctx: AppContext, message: str) -> None:
+    """``message``, plus a warning for each of the active profile's models that
+    is retired or retires soon (kept on screen longer when there are any)."""
+    warnings = profile_warnings(ctx.profile)
+    for warning in warnings:
+        logger.warning(warning)
+    if warnings:
+        show_status(ctx.config, "\n".join([message, *warnings]), auto_close=10000)
+    else:
+        show_status(ctx.config, message, auto_close=2500)
 
 
 def publish_profiles(ctx: AppContext) -> None:

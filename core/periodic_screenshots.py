@@ -271,6 +271,12 @@ class PeriodicScreenshotService:
             if self._config.get("track_active_window", True):
                 self._write_window_sidecar(save_dir, timestamp)
 
+            if self._config.get("describe_screenshots", False):
+                from core.screenshot_descriptions import get_describer
+
+                session_id = self._session_manager.current_session_id
+                get_describer(self._config).enqueue(session_id, [filepath])
+
         except Exception as exc:
             logger.error("Failed to capture periodic screenshot: %s", exc)
 

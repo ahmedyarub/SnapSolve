@@ -291,3 +291,26 @@ def test_gemini_embeddings_reject_a_short_answer():
 
     with pytest.raises(EmbeddingError):
         _gemini_embedder(_FakeEmbedModels(per_call=1)).embed_texts(["a", "b"])
+
+
+def test_litellm_without_a_key_is_unavailable(monkeypatch):
+    from core.llm.litellm import LiteLLMEngine
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    available, reason = LiteLLMEngine("anthropic/claude-opus-5-5", {}).is_available()
+    assert not available
+    assert "anthropic_api_key" in reason
+    keyed = LiteLLMEngine("anthropic/claude-opus-5-5", {"anthropic_api_key": "k"})
+    assert keyed.is_available() == (True, "")
+    # Providers without a key (e.g. a local Ollama) are not second-guessed.
+    assert LiteLLMEngine("ollama/llama3", {}).is_available() == (True, "")
+
+
+def test_gemini_cli_reports_a_missing_executable(monkeypatch):
+    import core.llm.gemini_cli as gemini_cli
+
+    monkeypatch.setattr(gemini_cli.shutil, "which", lambda _name: None)
+    available, reason = gemini_cli.GeminiCLIEngine("gemini-3.8-flash").is_available()
+    assert not available
+    assert "gemini" in reason

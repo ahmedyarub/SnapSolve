@@ -227,6 +227,11 @@ def _get_default_config():
         "periodic_screenshots_interval": 15,
         "periodic_screenshots_on_activity": False,
         "periodic_screenshots_activity_min_delay": 5,
+        # Describe each new screenshot with a vision model so search can find it
+        # (core/screenshot_descriptions.py). Claude Haiku via the subscription.
+        "describe_screenshots": False,
+        "screenshot_description_engine": "claude-code",
+        "screenshot_description_model": "claude-haiku-5-5",
         "track_active_window": True,
         "webhook_url": "",
         "webhook_trigger_on_summary": False,
