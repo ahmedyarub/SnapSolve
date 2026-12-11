@@ -48,6 +48,8 @@ For details on streaming screen and audio from a remote device, see [REMOTE_CAPT
    ```powershell
    python -m pip install -U -r requirements.txt -c constraints-gpu.txt
    ```
+   A weekly GitHub Actions job ("Dependency drift") tries this upgrade without installing it, lists the newer
+   versions in its summary, and opens an issue when the pins stop resolving together.
 4. Check that the NVIDIA GPU is used (PaddleOCR and faster-whisper must report `GPU`):
    ```powershell
    python scripts/check_gpu.py

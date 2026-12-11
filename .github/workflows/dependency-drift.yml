@@ -1,0 +1,67 @@
+# Weekly: would an upgrade of requirements.txt still resolve with the GPU pins?
+#
+# pip resolves the newest versions allowed by requirements.txt and
+# constraints-gpu.txt without installing them. When that fails (a new release
+# conflicts with a pin, as litellm and PyYAML did), the job fails and opens an
+# issue, or comments on the open one. The job summary lists every version that
+# differs from requirements.lock either way.
+name: Dependency drift
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  resolve:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Resolve an upgrade (dry run)
+        id: resolve
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --dry-run --ignore-installed --quiet `
+            --report report.json -U -r requirements.txt -c constraints-gpu.txt `
+            2>&1 | Tee-Object pip.log
+          "exit=$LASTEXITCODE" >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - name: Compare with requirements.lock
+        if: steps.resolve.outputs.exit == '0'
+        shell: pwsh
+        run: |
+          "## Upgrade vs requirements.lock" >> $env:GITHUB_STEP_SUMMARY
+          python scripts/dependency_drift.py report.json >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Report a failed resolution
+        if: steps.resolve.outputs.exit != '0'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $title = "Dependency drift: an upgrade no longer resolves"
+          $run = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          $log = (Get-Content pip.log -Tail 40) -join "`n"
+          $body = "pip could not resolve ``requirements.txt`` with ``constraints-gpu.txt`` ($run):`n`n``````text`n$log`n```````n`nAdjust the pins in constraints-gpu.txt (see README, Setup & Installation)."
+          $existing = gh issue list --state open --search "in:title `"$title`"" --json number --jq ".[0].number"
+          if ($existing) {
+            gh issue comment $existing --body $body
+          } else {
+            gh issue create --title $title --body $body --label bug
+          }
+          "Resolution failed; see the issue." >> $env:GITHUB_STEP_SUMMARY
+          exit 1

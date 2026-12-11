@@ -85,6 +85,7 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
         do the same when using SonarQube from Windows by hand (`wsl -e sleep 3600` in another window).
     *   `check_gpu.py` (GPU stack), `lock_requirements.py` (writes `requirements.lock` from the
         verified environment), `ci_requirements.py` (the lock without the GPU stack, for CI),
+        `compare_models.py` (replays a session against several models; `core/model_compare.py`),
         `check_models.py` (a one-line prompt to every registered model; run it after model or
         library changes).
 9.  **`android_remote_control/`**: Kotlin app. Pairs by scanning the desktop's QR code
@@ -92,6 +93,9 @@ registers callbacks in `core.ui.signals.app_callbacks` where core needs to reach
     Build with JDK 17+ (e.g. `JAVA_HOME=~/.jdks/corretto-21.*`): `gradlew assembleDebug`.
 10. **`main.py`**: calls `app.startup.main()`.
 11. **`.github/workflows/ci.yml`**: Ruff and the unit tests on Windows, without the GPU stack.
+    **`dependency-drift.yml`** (Mondays, or by hand): resolves an upgrade of `requirements.txt` with
+    `constraints-gpu.txt` without installing it; the job summary lists what differs from
+    `requirements.lock` (`scripts/dependency_drift.py`), and a failed resolution opens an issue.
 
 ## Crucial Technical Constraints
 

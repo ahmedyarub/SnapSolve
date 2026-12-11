@@ -422,6 +422,15 @@ class SessionBrowserDialog(QDialog):
         self.btn_export.setToolTip("Save this session as Markdown or JSON")
         bottom_layout.addWidget(self.btn_export)
 
+        self.btn_compare = QPushButton("⚖ Compare Models…")
+        self.btn_compare.setStyleSheet(self.btn_webhook.styleSheet())
+        self.btn_compare.setEnabled(False)
+        self.btn_compare.clicked.connect(self._handle_compare)
+        self.btn_compare.setToolTip(
+            "Ask other models this session's prompts again and compare the answers"
+        )
+        bottom_layout.addWidget(self.btn_compare)
+
         if self.selection_mode:
             self.btn_select = QPushButton("✔️ Select Session")
             self.btn_select.setStyleSheet("""
@@ -493,6 +502,18 @@ class SessionBrowserDialog(QDialog):
 
         trigger_webhook(config, self._current_session_id)
         self.status_bar.showMessage("Webhook triggered manually.", 3000)
+
+    def _handle_compare(self):
+        """Replay the selected session's prompts against chosen models."""
+        if not self._current_session_id:
+            return
+        from ui.compare_dialog import run_comparison
+
+        data = self._get_session_data(self._current_session_id) or {}
+        prompts = sum(
+            1 for h in data.get("history", []) if (h.get("prompt") or "").strip()
+        )
+        run_comparison(self, self._current_session_id, prompts)
 
     def _handle_export(self):
         """Save the selected session as Markdown or JSON."""
@@ -873,6 +894,8 @@ class SessionBrowserDialog(QDialog):
                     self.btn_webhook.setEnabled(True)
                 if hasattr(self, "btn_export"):
                     self.btn_export.setEnabled(True)
+                if hasattr(self, "btn_compare"):
+                    self.btn_compare.setEnabled(True)
 
             # Show transcription if it exists for the root session
             data = self._get_session_data(session_id)

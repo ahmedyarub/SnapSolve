@@ -22,14 +22,15 @@ echo "Building Qodana venv in $VENV..."
 /opt/miniconda3/bin/python3 -m venv --clear "$VENV"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 
-# PyAudio needs PortAudio headers to build on Linux and is not needed for
-# static analysis. Torch comes from the CPU index: the analysis needs its
-# Python sources, not CUDA. scipy-stubs gives the analysis scipy's real
-# return types.
+# PyAudio needs PortAudio headers to build on Linux; its typeshed stubs
+# (types-pyaudio) give the analysis the same API, so `import pyaudio`
+# resolves. Torch comes from the CPU index: the analysis needs its Python
+# sources, not CUDA. scipy-stubs gives the analysis scipy's real return types.
 grep -viE '^\s*pyaudio\s*$' requirements.txt > /tmp/qodana-requirements.txt
 PIP_CACHE_DIR=/data/cache/pip "$VENV/bin/python" -m pip install --quiet \
     -r /tmp/qodana-requirements.txt \
     scipy-stubs \
+    types-pyaudio \
     -c constraints-gpu.txt \
     --extra-index-url https://download.pytorch.org/whl/cpu
 
