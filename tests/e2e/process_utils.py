@@ -6,6 +6,8 @@ import threading
 import time
 from typing import TextIO, cast
 
+import psutil
+
 # Colour codes loguru adds around console lines.
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -56,11 +58,30 @@ def init_tests(
     return app_process, service_process
 
 
+def _kill_tree(process):
+    """Kill a process and every process it started.
+
+    Killing the app alone leaves the servers it started (WhisperLive)
+    running: it never gets to shut them down.
+    """
+    try:
+        children = psutil.Process(process.pid).children(recursive=True)
+    except psutil.Error:
+        children = []
+    process.kill()
+    process.wait()
+    for child in children:
+        try:
+            child.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(children, timeout=5)
+
+
 def cleanup(main_app, service_process):
     if main_app is not None:
         print("\nCleaning up: Terminating the background process...")
-        main_app.kill()
-        main_app.wait()
+        _kill_tree(main_app)
         print("Background process safely closed.")
 
     if service_process is not None:

@@ -88,7 +88,7 @@ def recover() -> list[str]:
     if "windows" in state:
         restore_windows(state["windows"])
         done.append("its minimized windows restored")
-    if "settings_backup" in state:
+    if os.path.isdir(state.get("settings_backup", "")):
         done += [
             f"{rel} put back" for rel in restore_settings(state["settings_backup"])
         ]
@@ -123,6 +123,8 @@ def restore_settings(backup: str) -> list[str]:
         with open(path, "wb") as f:
             f.write(saved)
         changed.append(rel)
+    # The copies include config.json and its API key: don't leave them behind.
+    shutil.rmtree(backup)
     return changed
 
 
